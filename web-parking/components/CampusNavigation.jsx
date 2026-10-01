@@ -7,7 +7,7 @@ export default function CampusNavigation() {
   return (
     <div className="w-full flex flex-col bg-[#0a0f1a]">
       {/* SECTION 1: Fitur Utama (2 Kolom) */}
-      <section className="w-full max-w-7xl mx-auto px-6 py-24 flex flex-col lg:flex-row gap-8 items-center lg:items-stretch">
+      <section className="w-full max-w-7xl mx-auto px-6 py-24 flex flex-col lg:flex-row gap-8 items-center">
         
         {/* Kolom Kiri: 60% - Image Placeholder */}
         <div 
@@ -23,29 +23,40 @@ export default function CampusNavigation() {
             
             <div>
               <span className="inline-block px-3 py-1 bg-red-100 text-red-600 font-bold text-[11px] rounded-full mb-5 uppercase tracking-wider">
-                Web Membership
+                Visualisasi Pintar
               </span>
               <h2 className="text-3xl lg:text-4xl font-extrabold text-slate-900 mb-4 tracking-tight">
                 Navigasi Kampus
               </h2>
-              <p className="text-slate-600 mb-8 leading-relaxed text-[15px]">
+              <p className="text-slate-600 mb-6 leading-relaxed text-[15px]">
                 Peta navigasi 3D Isometrik yang menampilkan detail tata letak Gedung Fakultas Ekonomi dan Bisnis (FEB), 
                 Fakultas Komunikasi dan Ilmu Sosial (FKS), serta area di sekitar Telkom University.
               </p>
               
-              <button className="flex items-center gap-3 text-red-600 font-bold text-lg hover:text-red-700 transition mb-8 group">
-                Pelajari 
+              <button 
+                onClick={() => {
+                  const el = document.getElementById('heatmapOverlay');
+                  if(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
+                }}
+                className="flex items-center gap-3 text-red-600 font-bold text-lg hover:text-red-700 transition mb-6 group"
+              >
+                Buka Global Heat Map 
                 <span className="w-8 h-8 rounded-full bg-red-600 text-white flex items-center justify-center group-hover:bg-red-700 transition shadow-lg shadow-red-600/30">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </span>
               </button>
 
-              <div className="flex gap-4 mb-8">
-                 <div className="w-1/2 aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center text-slate-400 text-sm font-medium">
-                   [Mockup App 1]
-                 </div>
-                 <div className="w-1/2 aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center text-slate-400 text-sm font-medium">
-                   [Mockup App 2]
+              <div 
+                className="w-full h-40 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative group cursor-pointer mb-2"
+                onClick={() => {
+                  const el = document.getElementById('heatmapOverlay');
+                  if(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
+                }}
+              >
+                 <div className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105" style={{ backgroundImage: "url('/assets/map-satellite.jpg')" }}></div>
+                 <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors"></div>
+                 <div className="absolute bottom-3 left-4">
+                    <span className="px-2 py-1 bg-white/90 backdrop-blur text-slate-800 text-[10px] font-bold rounded shadow-sm">HEATMAP 2D</span>
                  </div>
               </div>
             </div>
