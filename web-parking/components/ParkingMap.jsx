@@ -106,43 +106,43 @@ function DefaultFebZone() {
   const map = useMap();
 
   useEffect(() => {
-    // Zona Parkir FEB — Polygon dengan outline merah
+    // Zona Parkir FEB (Menyesuaikan dengan area parkir di sebelah utara gedung FEB)
     const febZone = L.polygon(
       [
-        [-6.9713, 107.6298],
-        [-6.9713, 107.6325],
-        [-6.9728, 107.6325],
-        [-6.9728, 107.6298],
+        [-6.9708, 107.6296], // Kiri Atas
+        [-6.9705, 107.6302], // Kanan Atas
+        [-6.9711, 107.6306], // Kanan Bawah (Dekat Sekre UKM)
+        [-6.9715, 107.6300], // Kiri Bawah
       ],
       {
-        color: '#ef4444',
-        fillColor: '#ef4444',
-        fillOpacity: 0.12,
+        color: '#3b82f6',
+        fillColor: '#3b82f6',
+        fillOpacity: 0.2,
         weight: 2,
-        dashArray: '6 4',
+        dashArray: '4 4',
       }
     )
       .bindPopup(
-        '<b>Zona Parkir FEB</b><br>Kapasitas: 300 slot<br>Fakultas Ekonomi dan Bisnis'
+        '<b>Area Parkir FEB</b><br>Kapasitas: 300 slot<br>Fakultas Ekonomi dan Bisnis'
       )
       .addTo(map);
 
-    // Jalur Sirkulasi Kendaraan — Polyline hijau putus-putus
+    // Jalur Sirkulasi Kendaraan (Dari Gate In Bawah ke Area Parkir Atas)
     const route = L.polyline(
       [
-        [-6.9710, 107.6305], // Gate Close / Exit atas
-        [-6.9715, 107.6312],
-        [-6.9720, 107.6319],
-        [-6.9725, 107.6325], // Gate In / Entrance bawah
+        [-6.9725, 107.6329], // Gate In (Kanan Bawah)
+        [-6.9719, 107.6318], // Jalan lurus melewati FKS
+        [-6.9714, 107.6309], // Dekat Sekre UKM
+        [-6.9711, 107.6306], // Titik masuk area parkir FEB
       ],
       {
         color: '#22c55e',
         weight: 4,
         dashArray: '10 6',
-        opacity: 0.85,
+        opacity: 0.9,
       }
     )
-      .bindPopup('<b>Jalur Sirkulasi FEB</b><br>Gate Close (atas) → Gate In (bawah)')
+      .bindPopup('<b>Jalur Sirkulasi FEB</b><br>Dari GATE IN menuju Area Parkir')
       .addTo(map);
 
     return () => {
@@ -159,9 +159,9 @@ function DefaultFebZone() {
 // ===================================================================
 export default function ParkingMap() {
   // Koordinat FEB Telkom University
-  const FEB_CENTER = [-6.974, 107.630];
-  const GATE_IN_COORDS = [-6.9725, 107.6330];
-  const GATE_CLOSE_COORDS = [-6.9710, 107.6305];
+  const FEB_CENTER = [-6.9716, 107.6313];
+  const GATE_IN_COORDS = [-6.9725, 107.6329];
+  const GATE_CLOSE_COORDS = [-6.9711, 107.6306];
 
   return (
     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}>
