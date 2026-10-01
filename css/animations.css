@@ -1,0 +1,182 @@
+/* ===== SMART PARKING TEL-U — ANIMATIONS & KEYFRAMES ===== */
+/* Extracted from monolithic index.html for modular architecture */
+
+/* Hero entrance animation */
+.hero-content {
+  animation: heroIn 1s ease both;
+}
+
+/* Feature pack entrance */
+.feature-pack.active {
+  animation: featureIn 0.5s ease both;
+}
+
+/* Student profile entrance */
+.student-profile {
+  animation: studentIn 0.5s ease both;
+}
+
+/* Particle float animation */
+.particle {
+  animation: particleFloat linear infinite;
+}
+
+/* Scroll line pulse */
+.scrollline {
+  animation: scrollPulse 1.8s infinite;
+}
+
+/* Login button shine */
+.login-submit {
+  animation: buttonShine 4s linear infinite;
+}
+
+/* Login overlay orb */
+.admin-login-overlay:before {
+  animation: loginOrb 6s ease-in-out infinite;
+}
+
+/* ===== KEYFRAMES ===== */
+
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    transform: translateY(35px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes studentIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scrollPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleY(0.65);
+    transform-origin: top;
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+}
+
+@keyframes featureIn {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fadeDown {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes particleFloat {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(-110vh);
+    opacity: 0;
+  }
+}
+
+@keyframes floatCard {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes statusPulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(40, 223, 145, 0);
+  }
+}
+
+@keyframes countPop {
+  50% {
+    transform: scale(1.12);
+    color: #ff5960;
+  }
+}
+
+@keyframes loginOrb {
+  50% {
+    transform: translate(50px, -35px) scale(1.15);
+    opacity: 0.7;
+  }
+}
+
+@keyframes buttonShine {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+.nav.scrolled {
+  background: rgba(3, 6, 12, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+  transition: all 0.4s ease;
+}
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s ease;
+}
+.reveal.active {
+  opacity: 1;
+  transform: translateY(0);
+}
