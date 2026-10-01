@@ -3,6 +3,7 @@ import React, { useState, useContext } from 'react';
 import Navbar from '../components/Navbar';
 import HeroSection from '../components/HeroSection';
 import LiveStats from '../components/LiveStats';
+import CampusNavigation from '../components/CampusNavigation';
 import HowItWorks from '../components/HowItWorks';
 import AdminDashboard from '../components/AdminDashboard';
 import Modals from '../components/Modals';
@@ -30,6 +31,7 @@ function MainLayout() {
           />
           <HeroSection openAdminLogin={() => setShowAdminLogin(true)} />
           <LiveStats />
+          <CampusNavigation />
           <HowItWorks />
         </>
       )}
