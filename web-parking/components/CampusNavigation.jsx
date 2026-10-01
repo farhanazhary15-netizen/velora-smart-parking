@@ -5,30 +5,37 @@ export default function CampusNavigation() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   return (
-    <div className="w-full flex flex-col bg-[#0a0f1a]">
-      {/* SECTION 1: Fitur Utama (2 Kolom) */}
-      <section className="w-full max-w-7xl mx-auto px-6 py-24 flex flex-col lg:flex-row gap-8 items-center">
-        
-        {/* Kolom Kiri: 60% - Image Placeholder */}
-        <div 
-          className="w-full lg:w-[60%] bg-[#1a2332] rounded-3xl flex flex-col items-center justify-center border border-white/5 relative overflow-hidden min-h-[500px]"
-          style={{ backgroundImage: "url('/assets/map-3d.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}
-        >
-           <div className="absolute inset-0 bg-black/10"></div>
-        </div>
+    <div className="w-full flex flex-col">
+      
+      {/* SECTION 1: Navigasi Kampus (Hero/Feature Section) */}
+      <section className="w-full bg-[#0D1117] py-24">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col lg:flex-row gap-12 items-center">
+          
+          {/* Kolom Kiri: 60% - Peta 3D */}
+          <div 
+            className="w-full lg:w-[60%] rounded-2xl relative overflow-hidden min-h-[500px]"
+            style={{ 
+              backgroundImage: "url('/assets/map-3d.jpg')", 
+              backgroundSize: 'cover', 
+              backgroundPosition: 'center',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+            }}
+          >
+          </div>
 
-        {/* Kolom Kanan: 40% - White Card SaaS Style */}
-        <div className="w-full lg:w-[40%] flex">
-          <div className="bg-white rounded-3xl p-8 lg:p-10 shadow-2xl w-full flex flex-col justify-between transform transition hover:-translate-y-1 duration-300">
-            
-            <div>
-              <span className="inline-block px-3 py-1 bg-red-100 text-red-600 font-bold text-[11px] rounded-full mb-5 uppercase tracking-wider">
-                Visualisasi Pintar
+          {/* Kolom Kanan: 40% - Konten Card */}
+          <div className="w-full lg:w-[40%]">
+            <div className="bg-white rounded-2xl p-8 lg:p-12 shadow-2xl w-full flex flex-col justify-center min-h-[400px]">
+              
+              <span className="inline-block px-4 py-1.5 bg-pink-100 text-pink-600 font-bold text-xs rounded-full mb-6 uppercase tracking-wider w-max">
+                VISUALISASI PINTAR
               </span>
-              <h2 className="text-3xl lg:text-4xl font-extrabold text-slate-900 mb-4 tracking-tight">
+              
+              <h2 className="text-4xl font-extrabold text-black mb-6 tracking-tight leading-tight">
                 Navigasi Kampus
               </h2>
-              <p className="text-slate-600 mb-6 leading-relaxed text-[15px]">
+              
+              <p className="text-gray-600 mb-10 leading-relaxed text-base">
                 Peta navigasi 3D Isometrik yang menampilkan detail tata letak Gedung Fakultas Ekonomi dan Bisnis (FEB), 
                 Fakultas Komunikasi dan Ilmu Sosial (FKS), serta area di sekitar Telkom University.
               </p>
@@ -38,60 +45,36 @@ export default function CampusNavigation() {
                   const el = document.getElementById('heatmapOverlay');
                   if(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
                 }}
-                className="flex items-center gap-3 text-red-600 font-bold text-lg hover:text-red-700 transition mb-6 group"
+                className="flex items-center gap-2 text-red-600 font-bold text-lg hover:text-red-700 transition w-max group"
               >
                 Buka Global Heat Map 
-                <span className="w-8 h-8 rounded-full bg-red-600 text-white flex items-center justify-center group-hover:bg-red-700 transition shadow-lg shadow-red-600/30">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <span className="group-hover:translate-x-1 transition-transform">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </span>
               </button>
-
-              <div 
-                className="w-full h-40 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative group cursor-pointer mb-2"
-                onClick={() => {
-                  const el = document.getElementById('heatmapOverlay');
-                  if(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
-                }}
-              >
-                 <div className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105" style={{ backgroundImage: "url('/assets/map-satellite.jpg')" }}></div>
-                 <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors"></div>
-                 <div className="absolute bottom-3 left-4">
-                    <span className="px-2 py-1 bg-white/90 backdrop-blur text-slate-800 text-[10px] font-bold rounded shadow-sm">HEATMAP 2D</span>
-                 </div>
-              </div>
             </div>
-
-            <div className="flex items-center justify-between pt-6 border-t border-slate-100 mt-auto">
-               <span className="text-[13px] font-semibold text-slate-500">Ingin mengetahui lebih lanjut?</span>
-               <button className="px-5 py-2 border-2 border-red-100 text-red-600 hover:bg-red-50 text-[13px] font-bold rounded-full transition-colors flex items-center gap-2">
-                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                 Tanya Kami!
-               </button>
-            </div>
-
           </div>
+
         </div>
       </section>
 
-      {/* SECTION 2: Antarmuka Dasbor Map Editor 2D */}
-      <section className="w-full h-[80vh] min-h-[700px] relative bg-slate-900 border-t border-white/5">
-        
-        {/* Background Image */}
-        <div 
-          className="absolute inset-0 flex items-center justify-center overflow-hidden"
-          style={{ backgroundImage: "url('/assets/map-satellite.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}
-        >
-           <div className="absolute inset-0 bg-black/10"></div>
-        </div>
-
-        {/* Floating Navigation Overlay */}
-        <div className="absolute top-0 left-0 right-0 p-6 flex justify-center z-20">
-          <nav className="bg-[#0f1522]/90 backdrop-blur-md border border-white/5 rounded-full px-8 py-3.5 flex items-center gap-10 shadow-2xl">
-            <div className="text-white font-bold tracking-widest text-[13px] flex items-center gap-2">
-               <span className="text-red-500 text-lg">📍</span> SMART PARKING
+      {/* SECTION 2: Dasbor 'Map Editor 2D' (Full Screen Interface) */}
+      <section 
+        className="w-full h-screen min-h-[800px] relative bg-[#0D1117]"
+        style={{ 
+          backgroundImage: "url('/assets/map-satellite.jpg')", 
+          backgroundSize: 'cover', 
+          backgroundPosition: 'center' 
+        }}
+      >
+        {/* Navigasi (Top Bar) */}
+        <nav className="absolute top-0 left-0 right-0 w-full bg-black/70 backdrop-blur-md border-b border-white/10 z-20">
+          <div className="max-w-screen-2xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div className="text-white font-bold tracking-widest text-sm flex items-center gap-2">
+               <span className="text-red-500 text-xl">📍</span> SMART PARKING
             </div>
             
-            <div className="flex items-center gap-8 text-[14px] font-medium text-slate-400">
+            <div className="flex items-center gap-8 text-sm font-medium text-gray-300">
                <a href="#" className="hover:text-white transition">Fitur</a>
                <a href="#" className="hover:text-white transition">Cara Kerja</a>
                
@@ -99,31 +82,41 @@ export default function CampusNavigation() {
                <div className="relative">
                  <button 
                    onClick={() => setDropdownOpen(!dropdownOpen)}
-                   className="flex items-center gap-2 text-white font-bold hover:text-slate-200 transition"
+                   className="flex items-center gap-2 text-white font-bold hover:text-gray-200 transition"
                  >
                    Presentasi 
-                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6"/></svg>
+                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6"/></svg>
                  </button>
                  
                  {/* Dropdown Menu */}
                  {dropdownOpen && (
-                   <div className="absolute top-full left-1/2 -translate-x-1/2 mt-6 w-56 bg-[#1a2332] border border-white/10 rounded-2xl shadow-[0_20px_40px_-15px_rgba(0,0,0,0.7)] overflow-hidden py-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Tema Terang/Gelap</a>
-                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Peta Zonasi</a>
-                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">App Mahasiswa</a>
-                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Mulai Tur Interaktif</a>
-                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Global Heat Map</a>
-                     <a href="/test-parking.html" target="_blank" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Map Editor 2D</a>
+                   <div className="absolute top-full left-0 mt-4 w-56 bg-[#161b22] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-gray-300 hover:text-white transition text-sm">Tema Terang/Gelap</a>
+                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-gray-300 hover:text-white transition text-sm">Peta Zonasi</a>
+                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-gray-300 hover:text-white transition text-sm">App Mahasiswa</a>
+                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-gray-300 hover:text-white transition text-sm">Mulai Tur Interaktif</a>
+                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-gray-300 hover:text-white transition text-sm">Global Heat Map</a>
+                     <a href="/test-parking.html" target="_blank" className="block px-6 py-2.5 hover:bg-slate-700/50 text-gray-300 hover:text-white transition text-sm">Map Editor 2D</a>
                    </div>
                  )}
                </div>
             </div>
 
-            <button className="flex items-center gap-2.5 px-5 py-2.5 bg-[#1a2332] hover:bg-slate-800 border border-slate-700 rounded-full text-slate-300 hover:text-white text-[13px] font-semibold transition ml-4">
-               <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span> Control Center
+            <button className="flex items-center gap-2.5 px-6 py-2 bg-slate-800/80 hover:bg-slate-700 border border-slate-600 rounded-full text-white text-sm font-semibold transition">
+               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span> Control Center
             </button>
-          </nav>
+          </div>
+        </nav>
+
+        {/* Status Bar (Bottom) */}
+        <div className="absolute bottom-0 left-0 right-0 w-full bg-red-600 text-white text-xs font-semibold py-2 px-6 flex justify-between items-center z-20 shadow-[0_-4px_15px_rgba(220,38,38,0.3)]">
+          <div className="flex gap-6">
+            <span>🔴 LIVE STATUS: OPERASIONAL</span>
+            <span>📍 ZONA FEB & FKS: TERHUBUNG</span>
+          </div>
+          <div>Smart Parking System v2.0 - Map Editor Mode</div>
         </div>
+
       </section>
     </div>
   );
