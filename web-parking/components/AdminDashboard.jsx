@@ -250,7 +250,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'analytics' && (
-            <div id="dashAnalytics" className="vehicle-section feature-pack">
+            <div id="dashAnalytics" className="vehicle-section">
               <h3 className="text-white">Parking Analytics</h3>
               <p className="sub text-slate-400">Analisis okupansi dan pola kedatangan kendaraan.</p>
               <div className="feature-grid" style={{ marginTop: '18px' }}>
@@ -290,7 +290,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'notifications' && (
-            <div id="dashNotifications" className="vehicle-section feature-pack">
+            <div id="dashNotifications" className="vehicle-section">
               <h3 className="text-white">Smart Notification</h3>
               <p className="sub text-slate-400">Peringatan sistem berdasarkan kondisi parkir.</p>
               <div className="mt-5 space-y-3">
@@ -333,7 +333,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'studentmode' && (
-            <div id="dashStudentMode" className="vehicle-section feature-pack">
+            <div id="dashStudentMode" className="vehicle-section">
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div>
                   <h3 className="text-white">Student Mode</h3>
@@ -382,7 +382,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'insight' && (
-            <div id="dashInsight" className="vehicle-section feature-pack">
+            <div id="dashInsight" className="vehicle-section">
               <h3 className="text-white">Parking Insight</h3>
               <p className="sub text-slate-400">Insight otomatis dari aktivitas prototype.</p>
               <div style={{ display: 'grid', gap: '10px', marginTop: '18px' }}>
@@ -405,7 +405,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'maintenance' && (
-            <div id="dashMaintenance" className="vehicle-section feature-pack">
+            <div id="dashMaintenance" className="vehicle-section">
               <h3 className="text-white">Maintenance Mode</h3>
               <p className="sub text-slate-400">Tandai area/gate yang sedang menjalani perawatan.</p>
               <div style={{ display: 'grid', gap: '10px', marginTop: '18px' }}>
@@ -429,7 +429,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'qr' && (
-            <div id="dashQr" className="vehicle-section feature-pack">
+            <div id="dashQr" className="vehicle-section">
               <h3 className="text-white">QR Backup Access</h3>
               <p className="sub text-slate-400">Simulasi akses cadangan ketika KTM/RFID tidak dapat digunakan.</p>
               <div className="panel reveal show" style={{ marginTop: '18px', textAlign: 'center' }}>
@@ -446,7 +446,7 @@ export default function AdminDashboard() {
           )}
 
           {activeTab === 'statistics' && (
-            <div id="dashStatistics" className="vehicle-section feature-pack">
+            <div id="dashStatistics" className="vehicle-section">
               <h3 className="text-white">Parking Statistics</h3>
               <p className="sub text-slate-400">Ringkasan penggunaan parkir dari seluruh aktivitas prototype.</p>
               <div className="feature-grid" style={{ marginTop: '18px' }}>

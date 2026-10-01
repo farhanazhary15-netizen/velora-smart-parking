@@ -30,13 +30,13 @@ export default function HeroSection({ openAdminLogin }) {
         style={{ transform: `scale(${scale}) translateY(${translateY}px)` }}
       ></video>
       <div className="hero-content">
-        <span className="eyebrow">
+        <span className="eyebrow text-slate-300">
           <i className="live-dot"></i> SMART PARKING TEL-U
         </span>
-        <h1 className="reveal show">
+        <h1 className="reveal show text-white">
           Parkir Lebih <span>Cerdas.</span><br />Lebih Cepat.<br />Lebih Teratur.
         </h1>
-        <p>
+        <p className="text-gray-300">
           Sistem parkir digital Telkom University yang menghubungkan KTM,
           validasi kendaraan, kapasitas parkir, dan gate dalam satu pengalaman
           yang modern.
@@ -46,14 +46,14 @@ export default function HeroSection({ openAdminLogin }) {
             Masuk Sistem Parkir →
           </button>
           <button
-            className="btn"
+            className="btn text-white"
             onClick={() => document.querySelector('#how').scrollIntoView({ behavior: 'smooth' })}
           >
             Lihat Cara Kerja
           </button>
         </div>
       </div>
-      <div className="scrollhint">
+      <div className="scrollhint text-gray-300">
         <span className="scrollline"></span> Scroll untuk menjelajahi
       </div>
     </section>
