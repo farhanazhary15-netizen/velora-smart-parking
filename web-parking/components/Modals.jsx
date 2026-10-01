@@ -75,8 +75,8 @@ export default function Modals({
             <button className="close-btn" style={{ position: 'relative', top: 0, right: 0 }} onClick={closeModal}>×</button>
           </div>
           <div style={{ flex: 1, position: 'relative' }}>
-            <ParkingMapWrapper />
-          </div>
+              {(activeModal === 'zoneMap' || activeModal === 'heatMap') && <ParkingMapWrapper />}
+            </div>
         </div>
       </div>
 

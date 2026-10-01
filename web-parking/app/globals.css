@@ -23,19 +23,10 @@
   font-size: 11px;
   color: #fff;
   padding: 0;
-
-
-
-
-
-
 }
 
-
-
-
 /* --- LEGACY STYLE.CSS --- */
-﻿/* ===== SMART PARKING TEL-U — MAIN STYLES ===== */
+/* ===== SMART PARKING TEL-U — MAIN STYLES ===== */
 /* Version 1.0 — Refactored from monolithic index.html */
 
 :root {
@@ -2899,7 +2890,6 @@ body.light-mode .hm-sidebar b {
 .hm-slot {
   border-radius: 2px;
 }
-
 
 /* --- LEGACY ANIMATIONS.CSS --- */
 /* ===== SMART PARKING TEL-U — ANIMATIONS & KEYFRAMES ===== */

@@ -159,17 +159,17 @@ function DefaultFebZone() {
 // ===================================================================
 export default function ParkingMap() {
   // Koordinat FEB Telkom University
-  const FEB_CENTER = [-6.9719, 107.6319];
+  const FEB_CENTER = [-6.974, 107.630];
   const GATE_IN_COORDS = [-6.9725, 107.6330];
   const GATE_CLOSE_COORDS = [-6.9710, 107.6305];
 
   return (
-    <div className="w-full h-full relative">
+    <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}>
       <MapContainer
         center={FEB_CENTER}
-        zoom={18}
-        className="w-full h-full"
-        style={{ minHeight: '100%' }}
+        zoom={17}
+        
+        style={{ width: "100%", height: "100%" }}
       >
         {/* ── Base Tile: OpenStreetMap gratis, tanpa API Key ── */}
         <TileLayer
