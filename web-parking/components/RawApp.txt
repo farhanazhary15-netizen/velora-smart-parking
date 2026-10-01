@@ -1,0 +1,184 @@
+﻿
+> function renderAnalytics() {
+    const acts = successfulActivities();
+    const ins = acts.filter((x) => x.action === "TAP IN").length,
+      outs = acts.filter((x) => x.action === "TAP OUT").length;
+    const failed = data.activities.filter((x) => x.status !== "SUCCESS").length;
+    const total = acts.length + failed;
+    document.getElementById("statEntry").textContent = ins;
+    document.getElementById("statExit").textContent = outs;
+    document.getElementById("successRate").textContent =
+      (total ? Math.round((acts.length / total) * 100) : 100) + "%";
+    document.getElementById("peakOcc").textContent =
+      (data.capacity ? Math.round((occ() / data.capacity) * 100) : 0) + "%";
+    const values = [22, 35, 48, 63, 76, 72, 68, 60, 54, 46, 38];
+    document.getElementById("analyticsChart").innerHTML = values
+      .map(
+        (v, i) =>
+          `<div class="bar-chart" style="height:${Math.max(12, v * 1.8)}px"><span>${7 + i}</span></div>`,
+      )
+      .join("");
+  }
+> function renderNotifications() {
+    const pct = data.capacity ? (occ() / data.capacity) * 100 : 0;
+    const list = [];
+    if (pct >= 95)
+      list.push([
+        "danger",
+        "ðŸ”´",
+        "Parking Full",
+        "Kapasitas parkir mencapai " +
+          Math.round(pct) +
+          "%. TAP IN dapat ditolak.",
+      ]);
+    else if (pct >= 80)
+      list.push([
+        "warn",
+        "ðŸŸ ",
+        "Parking Almost Full",
+        "Okupansi sudah " + Math.round(pct) + "%. Pertimbangkan area lain.",
+      ]);
+    else
+      list.push([
+        "",
+        "ðŸŸ¢",
+        "Parking Available",
+        "Parkir masih memiliki " +
+          Math.max(0, data.capacity - occ()) +
+          " slot tersedia.",
+      ]);
+    const maintenanceOn = JSON.parse(
+      localStorage.getItem("spMaintenance") || "{}",
+    );
+> function renderStudentMode() {
+    const sel = document.getElementById("studentModeKtm");
+    if (!sel) return;
+    const current = sel.value;
+    sel.innerHTML = data.vehicles
+      .map((v) => `<option value="${v.ktm}">${v.ktm} â€” ${v.name}</option>`)
+      .join("");
+    if (current && [...sel.options].some((o) => o.value === current))
+      sel.value = current;
+    const v = data.vehicles.find((x) => x.ktm === sel.value) || data.vehicles[0];
+    if (!v) return;
+    const initials = v.name
+      .split(/\s+/)
+      .map((x) => x[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+    document.getElementById("studentModeResult").innerHTML =
+      `<div class="student-card"><div class="avatar">${initials}</div><div><b style="font-size:20px">${v.name}</b><p 
+class="sub">${v.ktm} Â· Mahasiswa Telkom University</p><div class="student-meta"><div 
+class="meta-box"><span>Kendaraan</span><b>${v.model || v.type}</b></div><div 
+class="meta-box"><span>Plat</span><b>${v.plat}</b></div><div class="meta-box"><span>Status</span><b 
+style="color:${v.status === "INSIDE" ? "#53e49b" : "#aeb8c8"}">${v.status}</b></div><div 
+class="meta-box"><span>Slot</span><b>${v.status === "INSIDE" ? "A-" + String(data.vehicles.indexOf(v) + 1).padStart(2, 
+"0") : "Belum parkir"}</b></div></div></div><button class="btn primary" onclick="showToast('Parking availability 
+diperbarui')">REFRESH</button></div>`;
+  }
+> function renderInsight() {
+    const pct = data.capacity ? Math.round((occ() / data.capacity) * 100) : 0;
+    const entries = successfulActivities().filter(
+      (x) => x.action === "TAP IN",
+    ).length;
+    const exits = successfulActivities().filter(
+      (x) => x.action === "TAP OUT",
+    ).length;
+    const insights = [
+      [
+        "Current Occupancy",
+        `Saat ini ${pct}% kapasitas parkir sedang digunakan.`,
+      ],
+      [
+        "Traffic Balance",
+        `Terdapat ${entries} TAP IN dan ${exits} TAP OUT yang tercatat pada prototype.`,
+      ],
+      [
+        "Operational Tip",
+        pct >= 80
+          ? "Okupansi tinggi. Prioritaskan informasi slot alternatif kepada mahasiswa."
+          : "Kapasitas masih cukup. Sistem dapat menerima akses kendaraan terdaftar.",
+      ],
+      [
+        "Next Integration",
+        `Hubungkan data ini ke Supabase + RFID reader agar insight berasal dari data real-time.`,
+      ],
+    ];
+    document.getElementById("insightList").innerHTML = insights
+      .map((x) => `<div class="insight"><b>${x[0]}</b><p>${x[1]}</p></div>`)
+      .join("");
+> function renderMaintenance() {
+    const s = maintenanceState(),
+      items = ["Gate A", "Gate B", "Parking Area A", "Parking Area B"];
+    document.getElementById("maintenanceList").innerHTML = items
+      .map(
+        (k) =>
+          `<div class="maintenance ${s[k] ? "on" : ""}"><div><b>${k}</b><p class="sub">${s[k] ? "Maintenance in 
+progress" : "Operational"}</p></div><button class="switch ${s[k] ? "on" : ""}" 
+onclick="setMaintenance('${k}',${!s[k]})" aria-label="Toggle ${k}"><i></i></button></div>`,
+      )
+      .join("");
+  }
+> function renderQR() {
+    const sel = document.getElementById("qrKtm");
+    if (!sel) return;
+    const old = sel.value;
+    sel.innerHTML = data.vehicles
+      .map((v) => `<option value="${v.ktm}">${v.ktm} â€” ${v.name}</option>`)
+      .join("");
+    if (old) sel.value = old;
+    const v = data.vehicles.find((x) => x.ktm === sel.value) || data.vehicles[0];
+    if (v)
+      document.getElementById("qrLabel").textContent = "QR ACCESS Â· " + v.ktm;
+  }
+  function simulateQR() {
+    const ktm = document.getElementById("qrKtm").value,
+      v = data.vehicles.find((x) => x.ktm === ktm);
+    if (!v) return showToast("Data mahasiswa tidak ditemukan.");
+    if (v.status === "INSIDE")
+      return showToast("QR ditolak: kendaraan masih INSIDE.");
+    if (occ() >= data.capacity) return showToast("QR ditolak: parkir penuh.");
+    v.status = "INSIDE";
+    log(v.ktm, "QR BACKUP", "SUCCESS");
+    save();
+    renderQR();
+    showToast("QR berhasil diverifikasi â€” Gate terbuka.");
+    gate("â— GATE TERBUKA");
+    setTimeout(() => gate("â— SIAP MENERIMA AKSES"), 3000);
+  }
+> function renderStatistics() {
+    const acts = data.activities.length,
+      inside = occ(),
+      total = data.vehicles.length,
+      pct = data.capacity ? Math.round((inside / data.capacity) * 100) : 0;
+    document.getElementById("totalActivities").textContent = acts;
+    document.getElementById("totalVehiclesStat").textContent = total;
+    document.getElementById("insideStat").textContent = inside;
+    document.getElementById("occupancyStat").textContent = pct + "%";
+    const ins = data.vehicles.filter((v) => v.status === "INSIDE").length,
+      out = data.vehicles.filter((v) => v.status === "OUTSIDE").length;
+    document.getElementById("vehicleDistribution").innerHTML =
+      `<div style="display:grid;gap:8px"><div>INSIDE <b style="float:right">${ins}</b><div class="progress"><i 
+style="width:${total ? (ins / total) * 100 : 0}%"></i></div></div><div>OUTSIDE <b style="float:right">${out}</b><div 
+class="progress"><i style="width:${total ? (out / total) * 100 : 0}%;background:#44536b"></i></div></div></div>`;
+  }
+  
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeAdminLogin();
+  });
+  
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    const revealElements = document.querySelectorAll('.reveal');
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('active');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15 });
+    
+
+

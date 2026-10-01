@@ -55,23 +55,23 @@ export default function LiveStats() {
           </div>
           <div className="stats">
             <div className="stat-card">
-              <div className="label">Total Kapasitas</div>
-              <div className="num count-pop" id="capacity">{capacity}</div>
-              <small>slot kendaraan</small>
+              <div className="label text-slate-400">Total Kapasitas</div>
+              <div className="num count-pop text-white" id="capacity">{capacity}</div>
+              <small className="text-slate-400">slot kendaraan</small>
             </div>
             <div className="stat-card">
-              <div className="label">Sedang Parkir</div>
-              <div className="num count-pop" id="occupied">{occupied}</div>
-              <small>kendaraan</small>
+              <div className="label text-slate-400">Sedang Parkir</div>
+              <div className="num count-pop text-white" id="occupied">{occupied}</div>
+              <small className="text-slate-400">kendaraan</small>
             </div>
             <div className="stat-card">
-              <div className="label">Slot Tersedia</div>
-              <div className="num count-pop" id="available">{available}</div>
-              <small>slot kosong</small>
+              <div className="label text-slate-400">Slot Tersedia</div>
+              <div className="num count-pop text-white" id="available">{available}</div>
+              <small className="text-slate-400">slot kosong</small>
             </div>
             <div className="stat-card" style={{ display: 'grid', placeItems: 'center' }}>
-              <div className="ring"><span id="percent">{percent}%</span></div>
-              <small>Kapasitas terisi</small>
+              <div className="ring"><span id="percent" className="text-white">{percent}%</span></div>
+              <small className="text-slate-400">Kapasitas terisi</small>
             </div>
           </div>
         </div>
