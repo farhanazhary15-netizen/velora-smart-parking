@@ -103,6 +103,30 @@ function GeomanControls() {
 // Sub-komponen: Overlay Zona Parkir FEB default (contoh awal)
 // ===================================================================
 function DefaultFebZone() {
+  const map = useMap();
+
+  useEffect(() => {
+    // Jalur Sirkulasi Kendaraan sesuai data GeoJSON dari user
+    const route = L.polyline(
+      [
+        [-6.971999, 107.633346],
+        [-6.970983, 107.631893],
+        [-6.971430, 107.631560],
+        [-6.971547, 107.631689]
+      ],
+      {
+        color: '#10b981', // Emerald green
+        weight: 4,
+        dashArray: '8 6',
+        opacity: 0.9,
+      }
+    ).addTo(map);
+
+    return () => {
+      route.remove();
+    };
+  }, [map]);
+
   return null;
 }
 
@@ -112,8 +136,8 @@ function DefaultFebZone() {
 export default function ParkingMap() {
   // Koordinat FEB Telkom University
   const FEB_CENTER = [-6.9716, 107.6313];
-  const GATE_IN_COORDS = [-6.9725, 107.6329];
-  const GATE_CLOSE_COORDS = [-6.9711, 107.6306];
+  const GATE_IN_COORDS = [-6.971999, 107.633346];
+  const GATE_CLOSE_COORDS = [-6.971547, 107.631689];
 
   return (
     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}>
