@@ -10,14 +10,11 @@ export default function CampusNavigation() {
       <section className="w-full max-w-7xl mx-auto px-6 py-24 flex flex-col lg:flex-row gap-8 items-center lg:items-stretch">
         
         {/* Kolom Kiri: 60% - Image Placeholder */}
-        <div className="w-full lg:w-[60%] bg-[#1a2332] rounded-3xl flex flex-col items-center justify-center border border-white/5 relative overflow-hidden min-h-[500px]">
-           <div className="text-center z-10 px-6">
-              <span className="text-6xl block mb-4">🏙️</span>
-              <h3 className="text-2xl font-bold text-slate-200">Peta Kampus 3D Isometrik</h3>
-              <p className="text-slate-400 mt-2 text-sm">Ganti placeholder ini dengan aset gambar 3D Anda</p>
-           </div>
-           {/* Decorative background grid */}
-           <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(#ffffff 1px, transparent 1px), linear-gradient(90deg, #ffffff 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
+        <div 
+          className="w-full lg:w-[60%] bg-[#1a2332] rounded-3xl flex flex-col items-center justify-center border border-white/5 relative overflow-hidden min-h-[500px]"
+          style={{ backgroundImage: "url('/assets/map-3d.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+        >
+           <div className="absolute inset-0 bg-black/10"></div>
         </div>
 
         {/* Kolom Kanan: 40% - White Card SaaS Style */}
@@ -32,8 +29,8 @@ export default function CampusNavigation() {
                 Navigasi Kampus
               </h2>
               <p className="text-slate-600 mb-8 leading-relaxed text-[15px]">
-                Kelola dan perpanjang keanggotaan parkir dengan mudah. Melalui website atau aplikasi, 
-                pengguna dapat menikmati kemudahan akses parkir digital tanpa perlu antre atau proses manual.
+                Peta navigasi 3D Isometrik yang menampilkan detail tata letak Gedung Fakultas Ekonomi dan Bisnis (FEB), 
+                Fakultas Komunikasi dan Ilmu Sosial (FKS), serta area di sekitar Telkom University.
               </p>
               
               <button className="flex items-center gap-3 text-red-600 font-bold text-lg hover:text-red-700 transition mb-8 group">
@@ -68,14 +65,12 @@ export default function CampusNavigation() {
       {/* SECTION 2: Antarmuka Dasbor Map Editor 2D */}
       <section className="w-full h-[80vh] min-h-[700px] relative bg-slate-900 border-t border-white/5">
         
-        {/* Background Image Placeholder */}
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-           <div className="text-center z-0 opacity-40">
-              <span className="text-6xl mb-4 block">🛰️</span>
-              <h3 className="text-2xl font-bold text-slate-300">Peta Satelit Top-Down</h3>
-              <p className="text-slate-500 mt-2 text-sm">Upload gambar satelit Anda sebagai background section ini</p>
-           </div>
-           <div className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '50px 50px' }}></div>
+        {/* Background Image */}
+        <div 
+          className="absolute inset-0 flex items-center justify-center overflow-hidden"
+          style={{ backgroundImage: "url('/assets/map-satellite.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+        >
+           <div className="absolute inset-0 bg-black/10"></div>
         </div>
 
         {/* Floating Navigation Overlay */}
@@ -107,7 +102,7 @@ export default function CampusNavigation() {
                      <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">App Mahasiswa</a>
                      <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Mulai Tur Interaktif</a>
                      <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Global Heat Map</a>
-                     <a href="#" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Map Editor 2D</a>
+                     <a href="/test-parking.html" target="_blank" className="block px-6 py-2.5 hover:bg-slate-700/50 text-slate-300 hover:text-white transition text-[14px]">Map Editor 2D</a>
                    </div>
                  )}
                </div>
