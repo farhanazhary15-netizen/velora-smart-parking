@@ -1,29 +1,95 @@
 ﻿const fs = require('fs');
-let content = fs.readFileSync('C:/Users/USER/OneDrive/Desktop/Smart Parking Telkom University/web-parking/components/CampusNavigation.jsx', 'utf8');
+let content = fs.readFileSync('C:/Users/USER/OneDrive/Desktop/Smart Parking Telkom University/web-parking/components/Navbar.jsx', 'utf8');
 
-// Update 3D Map Section
-content = content.replace(
-    /<div className="w-full lg:w-\[60%\] bg-\[#1a2332\] rounded-3xl flex flex-col items-center justify-center border border-white\/5 relative overflow-hidden min-h-\[500px\]">[\s\S]*?<\/div>/,
-    <div className="w-full lg:w-[60%] bg-[#1a2332] rounded-3xl flex flex-col items-center justify-center border border-white/5 relative overflow-hidden min-h-[500px]" style={{ backgroundImage: "url('/assets/map-3d.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}>
-           <div className="absolute inset-0 bg-black/20"></div>
-           {/* Hapus placeholder icon dan text */}
+// Just replace everything from 'return (' down.
+const regex = /return \([\s\S]*?\);\s*\}/;
+
+const newReturn = eturn (
+    <nav className={\
+av \\} id="nav">
+      <Link href="#home" className="brand">
+        <img src="/assets/logo-telu.png" alt="Telkom University" />
+      </Link>
+      
+      <div className="navlinks">
+        <Link href="#home" className="active" data-i18n="nav_home">Beranda</Link>
+        <Link href="#parking" data-i18n="nav_feature">Fitur</Link>
+        <Link href="#how" data-i18n="nav_how">Cara Kerja</Link>
+
+        <div className="dropdown">
+          <button className="dropbtn">Presentasi</button>
+          <div className="dropdown-content">
+            <a href="#" onClick={(e) => { e.preventDefault(); toggleLightMode(); }}>Tema Terang/Gelap</a>
+            <a href="#" onClick={(e) => { e.preventDefault(); openModal('zoneMap'); }}>Peta Zonasi</a>
+            <a href="#" onClick={(e) => { e.preventDefault(); openModal('studentApp'); }}>App Mahasiswa</a>
+            <a href="#" onClick={(e) => { e.preventDefault(); openModal('tour'); }}>Mulai Tur Interaktif</a>
+            <a href="#" onClick={(e) => { e.preventDefault(); openModal('heatMap'); }}>Global Heat Map</a>
+            <a href="/test-parking.html" target="_blank">Map Editor 2D</a>
+          </div>
         </div>
-);
 
-// Update Right Column Text
-content = content.replace(
-    /<p className="text-slate-600 mb-8 leading-relaxed text-\[15px\]">[\s\S]*?<\/p>/,
-    <p className="text-slate-600 mb-8 leading-relaxed text-[15px]">
-                Peta navigasi 3D Isometrik yang menampilkan detail tata letak Gedung Fakultas Ekonomi dan Bisnis (FEB), Fakultas Komunikasi dan Ilmu Sosial (FKS), serta area di sekitar Telkom University. 
-              </p>
-);
+        <button className="nav-admin" onClick={openAdminLogin}>
+          Control Center
+        </button>
+      </div>
+      
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <button id="lang-toggle" className="lang-switch" onClick={() => window.__toggleLanguage && window.__toggleLanguage()}>ID | EN</button>
+        <button className="navbtn" onClick={openAdminLogin} data-i18n="nav_login">Masuk Sistem &rarr;</button>
+      </div>
+    </nav>
+  );
+};
 
-// Update Satellite Map Section
-content = content.replace(
-    /<div className="absolute inset-0 flex items-center justify-center overflow-hidden">[\s\S]*?<\/div>\s*<\/div>/,
-    <div className="absolute inset-0 flex items-center justify-center overflow-hidden" style={{ backgroundImage: "url('/assets/map-satellite.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}>
-           <div className="absolute inset-0 bg-black/10"></div>
-        </div>
-);
+content = content.replace(regex, newReturn);
 
-fs.writeFileSync('C:/Users/USER/OneDrive/Desktop/Smart Parking Telkom University/web-parking/components/CampusNavigation.jsx', content, 'utf8');
+const logic = 
+  useEffect(() => {
+    // Vanilla JS i18n Logic
+    if (typeof window === 'undefined' || window.__i18n_initialized) return;
+    window.__i18n_initialized = true;
+
+    const dict = {
+      ID: {
+        nav_home: "Beranda",
+        nav_feature: "Fitur",
+        nav_how: "Cara Kerja",
+        nav_login: "Masuk Sistem &rarr;",
+        hero_desc: "Sistem parkir digital Telkom University yang menghubungkan KTM, validasi kendaraan, kapasitas parkir, dan gate dalam satu pengalaman yang modern."
+      },
+      EN: {
+        nav_home: "Home",
+        nav_feature: "Features",
+        nav_how: "How it Works",
+        nav_login: "Login System &rarr;",
+        hero_desc: "Telkom University's digital parking system connecting student IDs, vehicle validation, parking capacity, and gates in one modern experience."
+      }
+    };
+
+    let currentLang = localStorage.getItem('sp_lang') || 'ID';
+    
+    function updateDOM() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[currentLang] && dict[currentLang][key]) {
+          el.innerHTML = dict[currentLang][key];
+        }
+      });
+      const btn = document.getElementById('lang-toggle');
+      if (btn) btn.innerHTML = currentLang === 'ID' ? 'ID | <span style="opacity:0.5">EN</span>' : '<span style="opacity:0.5">ID</span> | EN';
+    }
+
+    window.__toggleLanguage = () => {
+      currentLang = currentLang === 'ID' ? 'EN' : 'ID';
+      localStorage.setItem('sp_lang', currentLang);
+      updateDOM();
+    };
+
+    setTimeout(updateDOM, 50);
+  }, []);
+
+  return;
+
+content = content.replace(/return/, logic);
+
+fs.writeFileSync('C:/Users/USER/OneDrive/Desktop/Smart Parking Telkom University/web-parking/components/Navbar.jsx', content, 'utf8');

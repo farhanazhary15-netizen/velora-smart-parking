@@ -36,7 +36,7 @@ export default function HeroSection({ openAdminLogin }) {
         <h1 className="reveal show text-white">
           Parkir Lebih <span>Cerdas.</span><br />Lebih Cepat.<br />Lebih Teratur.
         </h1>
-        <p className="text-gray-300">
+        <p className="text-gray-300" data-i18n="hero_desc">
           Sistem parkir digital Telkom University yang menghubungkan KTM,
           validasi kendaraan, kapasitas parkir, dan gate dalam satu pengalaman
           yang modern.
