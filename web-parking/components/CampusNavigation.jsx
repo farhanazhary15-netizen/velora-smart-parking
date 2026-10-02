@@ -8,34 +8,29 @@ export default function CampusNavigation() {
     <div className="w-full flex flex-col">
       
       {/* SECTION 1: Navigasi Kampus (Hero/Feature Section) */}
-      <section className="w-full bg-[#0D1117] py-24">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col lg:flex-row gap-12 items-center">
+      <section className="section" style={{ background: '#0D1117' }}>
+        <div className="parking-grid">
           
-          {/* Kolom Kiri: 60% - Peta 3D */}
-          <div 
-            className="w-full lg:w-[60%] rounded-2xl relative overflow-hidden min-h-[500px]"
-            style={{ 
-              backgroundImage: "url('/assets/map-3d.jpg')", 
-              backgroundSize: 'cover', 
-              backgroundPosition: 'center',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
-            }}
-          >
+          {/* Kolom Kiri: Peta 3D (Class parking-photo dari Rektorat) */}
+          <div className="parking-photo" style={{ padding: 0 }}>
+            <img 
+              src="/assets/map-3d.jpg" 
+              alt="Peta Kampus 3D" 
+              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+            />
           </div>
 
-          {/* Kolom Kanan: 40% - Konten Card */}
-          <div className="w-full lg:w-[40%]">
-            <div className="bg-white rounded-2xl p-8 lg:p-12 shadow-2xl w-full flex flex-col justify-center min-h-[400px]">
-              
-              <span className="inline-block px-4 py-1.5 bg-pink-100 text-pink-600 font-bold text-xs rounded-full mb-6 uppercase tracking-wider w-max">
+          {/* Kolom Kanan: Konten Card (Class stat-card dari metrik) */}
+          <div className="stat-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
+              <span className="inline-block px-4 py-1.5 bg-red-500/10 text-red-500 font-bold text-xs rounded-full mb-6 uppercase tracking-wider w-max border border-red-500/20">
                 VISUALISASI PINTAR
               </span>
               
-              <h2 className="text-4xl font-extrabold text-black mb-6 tracking-tight leading-tight">
+              <h2 className="text-4xl font-extrabold text-white mb-6 tracking-tight leading-tight">
                 Navigasi Kampus
               </h2>
               
-              <p className="text-gray-600 mb-10 leading-relaxed text-base">
+              <p className="text-slate-300 mb-10 leading-relaxed text-base">
                 Peta navigasi 3D Isometrik yang menampilkan detail tata letak Gedung Fakultas Ekonomi dan Bisnis (FEB), 
                 Fakultas Komunikasi dan Ilmu Sosial (FKS), serta area di sekitar Telkom University.
               </p>
@@ -45,14 +40,13 @@ export default function CampusNavigation() {
                   const el = document.getElementById('heatmapOverlay');
                   if(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
                 }}
-                className="flex items-center gap-2 text-red-600 font-bold text-lg hover:text-red-700 transition w-max group"
+                className="flex items-center gap-2 text-red-500 font-bold text-lg hover:text-red-400 transition w-max group"
               >
                 Buka Global Heat Map 
                 <span className="group-hover:translate-x-1 transition-transform">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </span>
               </button>
-            </div>
           </div>
 
         </div>
