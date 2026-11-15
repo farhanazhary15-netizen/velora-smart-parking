@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./velora.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,8 +21,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "NexPark Enterprise — Smart Parking & Building Access System",
-  description: "Sistem manajemen parkir pintar terintegrasi untuk apartemen, gedung perkantoran, kawasan komersial, dan kampus.",
+  title: "Velora Park — Intelligent Ultrasonic Parking for Modern Apartments",
+  description: "Sistem manajemen parkir pintar apartemen & gedung komersial berbasis sensor ultrasonik (cm), Smart Slot Bollard, dan analitik jam sibuk.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

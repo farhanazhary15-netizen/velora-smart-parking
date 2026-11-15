@@ -2,6 +2,13 @@
 import React, { createContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { defaultVehicles } from './vehicles';
 import { BRAND_PRESETS, getVehicleOrganization, getVehicleSecondaryId } from '../config/brandConfig';
+import {
+  safeJsonParse,
+  sanitizeCsvCell,
+  verifyAdminPin,
+  getAdminSession,
+  logoutAdminSession,
+} from '../lib/velora/security';
 
 export const ParkingContext = createContext();
 
@@ -95,15 +102,11 @@ export const ParkingProvider = ({ children }) => {
 
     const local = localStorage.getItem(KEY);
     if (local) {
-      try {
-        const parsed = JSON.parse(local);
-        if (parsed && parsed.vehicles && parsed.vehicles.length >= 50) {
-          setData(parsed);
-        } else {
-          localStorage.setItem(KEY, JSON.stringify(defaultState));
-          setData(defaultState);
-        }
-      } catch(e) {
+      const parsed = safeJsonParse(local, null);
+      if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length >= 50) {
+        setData(parsed);
+      } else {
+        localStorage.setItem(KEY, JSON.stringify(defaultState));
         setData(defaultState);
       }
     } else {
@@ -111,7 +114,7 @@ export const ParkingProvider = ({ children }) => {
       setData(defaultState);
     }
 
-    setIsAdmin(sessionStorage.getItem("spAdminAuth") === "1");
+    setIsAdmin(!!getAdminSession());
     setIsLoaded(true);
   }, []);
 
@@ -298,7 +301,7 @@ export const ParkingProvider = ({ children }) => {
       filename = `${prefix}_Aktivitas_${new Date().toISOString().slice(0, 10)}.csv`;
       csvContent = `Waktu,${brand.idLabel},Aktivitas,Status\n`;
       data.activities.forEach(a => {
-        csvContent += `"${a.time}","${a.ktm}","${a.action}","${a.status}"\n`;
+        csvContent += [a.time, a.ktm, a.action, a.status].map(sanitizeCsvCell).join(',') + '\n';
       });
     } else if (type === 'vehicles') {
       filename = `${prefix}_Kendaraan_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -306,7 +309,7 @@ export const ParkingProvider = ({ children }) => {
       data.vehicles.forEach(v => {
         const secId = getVehicleSecondaryId(v, brandMode);
         const org = getVehicleOrganization(v, brandMode);
-        csvContent += `"${v.ktm}","${v.name}","${secId}","${v.plat}","${v.type}","${v.model || v.brand || '-'}","${v.status}","${org}"\n`;
+        csvContent += [v.ktm, v.name, secId, v.plat, v.type, v.model || v.brand || '-', v.status, org].map(sanitizeCsvCell).join(',') + '\n';
       });
     }
 
@@ -322,17 +325,12 @@ export const ParkingProvider = ({ children }) => {
     showToast(`Berhasil mengunduh ${filename}`, 'success');
   }, [data, brand, brandMode, showToast]);
 
-  // Mendukung login Komersial (ADMIN / ADMIN) maupun Akademik (KORLAP / ICT)
+  // Autentikasi Admin terproteksi PIN/Password (150406) dengan Salted Hash & Sesi 15 Menit
   const loginAdmin = (username, password) => {
-    const u = (username || '').trim().toUpperCase();
-    const p = (password || '').trim().toUpperCase();
-    if (
-      (u === "KORLAP" && p === "ICT") ||
-      (u === "ADMIN" && (p === "ADMIN" || p === "ICT" || p === "123456")) ||
-      (u === "NEXPARK" && (p === "ADMIN" || p === "ICT"))
-    ) {
+    const pinCandidate = String(password || username || '').trim();
+    const res = verifyAdminPin(pinCandidate);
+    if (res.ok) {
       setIsAdmin(true);
-      sessionStorage.setItem("spAdminAuth", "1");
       return true;
     }
     return false;
@@ -340,7 +338,7 @@ export const ParkingProvider = ({ children }) => {
 
   const logoutAdmin = () => {
     setIsAdmin(false);
-    sessionStorage.removeItem("spAdminAuth");
+    logoutAdminSession();
   };
 
   if (!isLoaded) return null;

@@ -44,10 +44,13 @@ export default function TabBooking() {
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('sp_bookings'));
-      if (saved && saved.length) setBookings(saved);
+      const raw = localStorage.getItem('sp_bookings');
+      const saved = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(saved) && saved.length) setBookings(saved);
       else setBookings(DEFAULT_BOOKINGS);
-    } catch(e) { setBookings(DEFAULT_BOOKINGS); }
+    } catch {
+      setBookings(DEFAULT_BOOKINGS);
+    }
   }, []);
 
   useEffect(() => {

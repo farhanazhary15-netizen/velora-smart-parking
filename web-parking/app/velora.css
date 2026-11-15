@@ -3,14 +3,16 @@
    Semua class diberi prefix .vp- agar tidak bentrok dengan tampilan klasik.
    ========================================================================== */
 
-.vp-root {
+:root,
+.vp-root,
+.vp-modal-bg {
   --vp-bg: #f3f5f8;
   --vp-card: #ffffff;
   --vp-ink: #0f172a;
   --vp-ink-2: #334155;
   --vp-muted: #64748b;
-  --vp-line: #e6eaf0;
-  --vp-line-2: #eef1f5;
+  --vp-line: #cbd5e1;
+  --vp-line-2: #e2e8f0;
   --vp-gold: #c9a227;
   --vp-gold-2: #e2bd45;
   --vp-gold-soft: #f7eed3;
@@ -24,10 +26,12 @@
   --vp-slate: #1e293b;
   --vp-radius: 22px;
   --vp-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
-  --vp-shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.12);
+  --vp-shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.22);
   --vp-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --vp-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
 
+.vp-root {
   min-height: 100vh;
   background: var(--vp-bg);
   color: var(--vp-ink);
@@ -347,6 +351,11 @@
   padding: 18px 28px 8px;
   max-width: 1500px;
   margin: 0 auto;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  position: static !important;
+  height: auto !important;
 }
 .vp-brand {
   display: flex;
@@ -355,13 +364,15 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   font-size: 17px;
+  color: var(--vp-ink);
 }
 .vp-pillnav {
   display: flex;
+  align-items: center;
   gap: 4px;
   background: #fff;
   border-radius: 999px;
-  padding: 6px;
+  padding: 5px;
   box-shadow: var(--vp-shadow);
   border: 1px solid var(--vp-line-2);
   margin: 0 auto;
@@ -369,10 +380,13 @@
 .vp-pillnav button {
   border: 0;
   background: transparent;
-  padding: 9px 16px;
+  padding: 8px 14px;
   border-radius: 999px;
-  font-weight: 550;
+  font-weight: 600;
+  font-size: 13px;
   color: var(--vp-ink-2);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .vp-pillnav button.active {
   background: #eef0f3;
@@ -567,6 +581,43 @@
   border: 1px solid var(--vp-line-2);
   overflow: hidden;
   position: relative;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+  will-change: transform;
+}
+.vp-map-wrap.iso-3d {
+  transform: perspective(1350px) rotateX(26deg) scale(0.965);
+  transform-origin: center 55%;
+  box-shadow:
+    0 22px 0 -4px #cbd5e1,
+    0 28px 0 -6px #94a3b8,
+    0 38px 55px rgba(15, 23, 42, 0.22);
+  border-color: #cbd5e1;
+}
+.vp-timelapse {
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border: 1px solid var(--vp-line-2);
+  border-radius: 16px;
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+.vp-ev-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.vp-ev-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #059669);
+  transition: width 0.35s ease;
+}
+.vp-ev-bar.warn > span {
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+.vp-ev-bar.danger > span {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
 }
 .vp-map {
   width: 100%;
@@ -1095,20 +1146,70 @@
 .vp-modal-bg {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.35);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
-  z-index: 90;
+  z-index: 999;
   padding: 20px;
+  color: #0f172a;
+  font-family: var(--vp-sans);
 }
 .vp-modal {
-  background: #fff;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
   border-radius: 24px;
   padding: 24px;
   width: min(460px, 100%);
   box-shadow: var(--vp-shadow-lg);
-  animation: vp-in 0.2s ease-out;
+  animation: vp-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vp-pin-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.vp-pin-box {
+  height: 48px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.vp-pin-box.filled {
+  border-color: #c9a227;
+  background: #fffbeb;
+  transform: translateY(-1px);
+}
+.vp-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.vp-keypad button {
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 700;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+.vp-keypad button:hover {
+  background: #fffbeb;
+  border-color: #c9a227;
+}
+.vp-keypad button:active {
+  transform: scale(0.97);
 }
 
 .vp-alert-box {
@@ -1163,6 +1264,11 @@
   align-items: center;
   gap: 28px;
   padding: 22px 28px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  position: static !important;
+  height: auto !important;
 }
 .vp-land-nav .links {
   display: flex;
@@ -1450,77 +1556,447 @@
   }
 }
 
-/* ---------- Responsive ---------- */
+/* ---------- Multi-Device Responsive System (Laptop, Tablet/iPad, Android, iOS) ---------- */
+
+/* Mobile Bottom App Dock (tersembunyi di Laptop, muncul otomatis di HP Android/iOS) */
+.vp-mobile-dock {
+  display: none;
+}
+
+/* Device Viewport Simulator Frame (untuk demo responsif di depan dosen) */
+.vp-device-switcher {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 95;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  padding: 5px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+  font-size: 11.5px;
+}
+.vp-device-switcher button {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 11px;
+  transition: background 0.15s, color 0.15s;
+}
+.vp-device-switcher button.active {
+  background: var(--vp-gold);
+  color: #fff;
+}
+
+.vp-frame-stage {
+  min-height: 100vh;
+  background: #0f172a;
+  padding: 24px 12px 70px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.vp-frame-device {
+  background: var(--vp-bg);
+  border-radius: 38px;
+  border: 10px solid #1e293b;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 2px #475569;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: calc(100vh - 96px);
+  position: relative;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vp-frame-device.ios {
+  width: 393px; /* iPhone 15/16 Pro */
+}
+.vp-frame-device.android {
+  width: 412px; /* Pixel / Galaxy S */
+  border-radius: 28px;
+}
+.vp-frame-device.tablet {
+  width: 820px; /* iPad Air Portrait */
+  border-radius: 26px;
+}
+.vp-frame-notch {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 1. Small Laptop & Tablet Landscape (1025px – 1280px) */
 @media (max-width: 1280px) {
+  .vp-topbar {
+    padding: 16px 20px 8px;
+    gap: 12px;
+  }
+  .vp-page {
+    padding: 0 20px 36px;
+  }
   .vp-res-grid {
     grid-template-columns: 280px minmax(0, 1fr);
+    gap: 16px;
   }
   .vp-res-grid > .vp-col:last-child {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
   }
   .vp-admin-grid {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 960px) {
+
+/* 2. Tablet Portrait / iPad (768px – 1024px) */
+@media (max-width: 1024px) {
   .vp-res-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+  }
+  /* Tampilkan Kolom Peta Basement paling atas di layar Tablet & Mobile */
+  .vp-res-grid > .vp-col:nth-child(2) {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .vp-res-grid > .vp-col:last-child {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
   }
   .vp-topbar {
     flex-wrap: wrap;
-    padding: 14px 16px 6px;
+    padding: 14px 18px 8px;
   }
   .vp-pillnav {
     order: 3;
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
-  .vp-page {
-    padding: 0 14px 30px;
+  .vp-pillnav::-webkit-scrollbar {
+    display: none;
   }
   .vp-admin {
     grid-template-columns: 1fr;
   }
   .vp-side {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 40;
     height: auto;
     flex-direction: row;
-    flex-wrap: wrap;
-    padding: 12px;
+    align-items: center;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+    padding: 10px 14px;
+    gap: 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--vp-line);
   }
   .vp-side .vp-brand {
-    width: 100%;
-    padding-bottom: 8px;
+    padding: 0 10px 0 2px;
+    flex-shrink: 0;
   }
   .vp-side-link {
     width: auto;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    font-size: 12.5px;
   }
   .vp-side-link.active::before,
   .vp-side-sep {
     display: none;
   }
   .vp-main {
-    padding: 16px 14px 30px;
+    padding: 16px 18px 40px;
   }
   .vp-hero {
     grid-template-columns: 1fr;
+    padding: 32px 20px 48px;
+    gap: 28px;
   }
   .vp-land {
     background: #f7f8fa;
   }
-  .vp-land-nav .links {
-    display: none;
+  .vp-land-nav {
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    gap: 12px;
   }
-  .vp-feat-grid,
+  .vp-land-nav .links {
+    order: 3;
+    width: 100%;
+    justify-content: space-around;
+    font-size: 13px;
+    padding-top: 8px;
+    border-top: 1px solid var(--vp-line-2);
+  }
+  .vp-feat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .vp-price-grid {
     grid-template-columns: 1fr;
   }
   .vp-steps4 {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
   .vp-hero-visual {
     padding: 0;
   }
+}
+
+/* 3. Mobile Android & iOS (<= 767px) + Simulasi Frame Mobile */
+@media (max-width: 767px) {
+  .vp-root {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+  .vp-topbar {
+    padding: 12px 14px 6px;
+    gap: 8px;
+  }
+  .vp-brand {
+    font-size: 15px;
+  }
+  .vp-userpill {
+    margin-left: auto;
+    padding: 4px 6px;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .vp-userpill select {
+    max-width: 125px;
+    text-overflow: ellipsis;
+  }
+  .vp-stepper {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 14px 12px;
+    font-size: 12px;
+    scrollbar-width: none;
+  }
+  .vp-stepper::-webkit-scrollbar {
+    display: none;
+  }
+  .vp-step {
+    flex-shrink: 0;
+  }
+  .vp-page {
+    padding: 0 12px 28px;
+  }
+  .vp-res-grid,
+  .vp-res-grid > .vp-col:last-child {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .vp-card {
+    padding: 14px 15px;
+    border-radius: 18px;
+  }
+  .vp-card-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .vp-seg {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .vp-seg::-webkit-scrollbar {
+    display: none;
+  }
+  .vp-seg button {
+    padding: 6px 11px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  /* Cegah auto-zoom Safari iOS saat mengetik di input */
+  .vp-input,
+  .vp-select {
+    font-size: 16px;
+    min-height: 42px;
+  }
+  .vp-btn {
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+  .vp-btn.sm {
+    min-height: 34px;
+  }
+  /* Modal berubah menjadi Bottom Sheet ala iOS/Android di layar HP */
+  .vp-modal-bg {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .vp-modal {
+    width: 100% !important;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 24px 24px 0 0;
+    padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Glass cards di Hero Landing Page disusun rapi di bawah foto pada layar HP */
+  .vp-glass {
+    position: static;
+    margin-top: 10px;
+    width: 100%;
+  }
+  .vp-feat-grid,
+  .vp-steps4,
+  .vp-price-grid {
+    grid-template-columns: 1fr;
+  }
+  .vp-kpis {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .vp-kpi .v {
+    font-size: 21px;
+  }
+  .vp-sensor-grid {
+    grid-template-columns: 1fr;
+  }
+  /* Tampilkan Sticky Bottom App Dock ala Aplikasi Native iOS/Android */
+  .vp-mobile-dock {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 85;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--vp-line);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+  }
+  .vp-mobile-dock button {
+    border: 0;
+    background: transparent;
+    color: var(--vp-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 5px 2px;
+    border-radius: 10px;
+  }
+  .vp-mobile-dock button .ic {
+    font-size: 17px;
+    line-height: 1.1;
+  }
+  .vp-mobile-dock button.active {
+    color: #8a6d0b;
+    background: var(--vp-gold-soft);
+  }
+  .vp-device-switcher {
+    display: none;
+  }
+}
+
+/* 4. Compact Phones (iPhone SE / Layar <= 380px) */
+@media (max-width: 380px) {
+  .vp-kpis {
+    grid-template-columns: 1fr;
+  }
+  .vp-big {
+    font-size: 36px;
+  }
+  .vp-pin-box {
+    height: 42px;
+    font-size: 18px;
+  }
+}
+
+/* Rules khusus saat Mode Simulasi Frame iOS / Android diaktifkan di Laptop */
+.vp-frame-device.ios .vp-res-grid,
+.vp-frame-device.android .vp-res-grid,
+.vp-frame-device.ios .vp-admin,
+.vp-frame-device.android .vp-admin,
+.vp-frame-device.ios .vp-hero,
+.vp-frame-device.android .vp-hero,
+.vp-frame-device.ios .vp-feat-grid,
+.vp-frame-device.android .vp-feat-grid,
+.vp-frame-device.ios .vp-steps4,
+.vp-frame-device.android .vp-steps4,
+.vp-frame-device.ios .vp-price-grid,
+.vp-frame-device.android .vp-price-grid {
+  grid-template-columns: 1fr !important;
+}
+.vp-frame-device.ios .vp-res-grid > .vp-col:nth-child(2),
+.vp-frame-device.android .vp-res-grid > .vp-col:nth-child(2) {
+  order: -1;
+}
+.vp-frame-device.ios .vp-topbar,
+.vp-frame-device.android .vp-topbar,
+.vp-frame-device.ios .vp-land-nav,
+.vp-frame-device.android .vp-land-nav {
+  flex-wrap: wrap;
+  padding: 12px 14px;
+}
+.vp-frame-device.ios .vp-pillnav,
+.vp-frame-device.android .vp-pillnav {
+  order: 3;
+  width: 100%;
+  overflow-x: auto;
+}
+.vp-frame-device.ios .vp-page,
+.vp-frame-device.android .vp-page,
+.vp-frame-device.ios .vp-main,
+.vp-frame-device.android .vp-main {
+  padding: 0 12px 24px;
+}
+.vp-frame-device.ios .vp-side,
+.vp-frame-device.android .vp-side {
+  position: static;
+  height: auto;
+  flex-direction: row;
+  overflow-x: auto;
+  padding: 10px;
+}
+.vp-frame-device.ios .vp-glass,
+.vp-frame-device.android .vp-glass {
+  position: static;
+  margin-top: 10px;
+}
+.vp-frame-device.tablet .vp-res-grid {
+  grid-template-columns: 1fr 1fr !important;
+}
+.vp-frame-device.tablet .vp-res-grid > .vp-col:nth-child(2),
+.vp-frame-device.tablet .vp-res-grid > .vp-col:last-child {
+  grid-column: 1 / -1;
+}
+.vp-frame-device.tablet .vp-res-grid > .vp-col:nth-child(2) {
+  order: -1;
+}
+.vp-frame-device.tablet .vp-admin {
+  grid-template-columns: 1fr !important;
+}
+.vp-frame-device.tablet .vp-side {
+  position: static;
+  height: auto;
+  flex-direction: row;
+  overflow-x: auto;
 }

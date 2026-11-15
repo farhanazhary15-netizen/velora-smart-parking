@@ -1,8 +1,9 @@
 'use client';
 import { useSyncExternalStore, useEffect, useState } from 'react';
-import { STORAGE_KEY, STATE_VERSION } from './constants';
-import { createSeed } from './seed';
-import { tick } from './engine';
+import { STORAGE_KEY, STATE_VERSION } from './constants.js';
+import { createSeed } from './seed.js';
+import { tick } from './engine.js';
+import { safeJsonParse, sanitizeLoadedState, computeStateChecksum } from './security.js';
 
 // ============================================================================
 // STORE — state global ringan + persist localStorage + sinkron antar-tab.
@@ -23,13 +24,24 @@ function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === STATE_VERSION && parsed.slots) return parsed;
+      const parsed = sanitizeLoadedState(safeJsonParse(raw, null));
+      if (parsed && parsed.version === STATE_VERSION && parsed.slots) {
+        const expected = computeStateChecksum(parsed);
+        if (parsed.checksum && parsed.checksum !== expected) {
+          // Terdeteksi manipulasi manual pada localStorage → reset ke seed aman
+          const cleanSeed = createSeed(Date.now());
+          cleanSeed.checksum = computeStateChecksum(cleanSeed);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanSeed));
+          return cleanSeed;
+        }
+        return parsed;
+      }
     }
   } catch {
     /* abaikan state korup */
   }
   const seed = createSeed(Date.now());
+  seed.checksum = computeStateChecksum(seed);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
   } catch {
@@ -47,14 +59,10 @@ function attachSync() {
   syncAttached = true;
   window.addEventListener('storage', (e) => {
     if (e.key !== STORAGE_KEY || !e.newValue) return;
-    try {
-      const next = JSON.parse(e.newValue);
-      if (next?.version === STATE_VERSION) {
-        state = next;
-        emit();
-      }
-    } catch {
-      /* ignore */
+    const next = sanitizeLoadedState(safeJsonParse(e.newValue, null));
+    if (next?.version === STATE_VERSION) {
+      state = next;
+      emit();
     }
   });
 }
@@ -72,7 +80,10 @@ function persistSoon() {
   persistTimer = setTimeout(() => {
     persistTimer = null;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (state) {
+        state.checksum = computeStateChecksum(state);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
     } catch {
       /* quota */
     }
@@ -133,8 +144,7 @@ export function useNow(interval = 1000) {
 // ---------------------------------------------------------------------------
 function amLeader(now) {
   try {
-    const raw = localStorage.getItem(LEADER_KEY);
-    const cur = raw ? JSON.parse(raw) : null;
+    const cur = safeJsonParse(localStorage.getItem(LEADER_KEY), null);
     if (!cur || cur.id === TAB_ID || now - cur.at > 3000) {
       localStorage.setItem(LEADER_KEY, JSON.stringify({ id: TAB_ID, at: now }));
       return true;
@@ -155,7 +165,7 @@ export function useEngine() {
     }, 500);
     const release = () => {
       try {
-        const cur = JSON.parse(localStorage.getItem(LEADER_KEY) || 'null');
+        const cur = safeJsonParse(localStorage.getItem(LEADER_KEY), null);
         if (cur?.id === TAB_ID) localStorage.removeItem(LEADER_KEY);
       } catch {
         /* ignore */

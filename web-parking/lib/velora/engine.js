@@ -1,7 +1,7 @@
-import { SLOTS, SLOT_MAP } from './layout';
-import { classifyDistance, isOccupiedStatus, randomParkedDistance, emptyDistance } from './sensor';
-import { ARRIVE_MS, DEPART_MS, DEBOUNCE_MS, GATE_OPEN_MS, TARIFF, CO_LEVEL } from './constants';
-import { uid } from './seed';
+import { SLOTS, SLOT_MAP } from './layout.js';
+import { classifyDistance, isOccupiedStatus, randomParkedDistance, emptyDistance } from './sensor.js';
+import { ARRIVE_MS, DEPART_MS, DEBOUNCE_MS, GATE_OPEN_MS, TARIFF, CO_LEVEL, EV_STATIONS } from './constants.js';
+import { uid } from './seed.js';
 
 // ============================================================================
 // ENGINE — seluruh logika bisnis & simulasi (fungsi murni: state lama → state baru)
@@ -27,6 +27,27 @@ function clone(s) {
 function pushEvent(s, level, text, now) {
   s.events.unshift({ id: uid('ev'), at: now, level, text });
   if (s.events.length > MAX_EVENTS) s.events.length = MAX_EVENTS;
+}
+
+function pushNotification(s, level, title, body, now) {
+  if (!Array.isArray(s.notifications)) s.notifications = [];
+  s.notifications.unshift({
+    id: uid('ntf'),
+    at: now,
+    level,
+    title,
+    body,
+    read: false,
+  });
+  if (s.notifications.length > 40) s.notifications.length = 40;
+}
+
+function makeInvoiceNo(now) {
+  const d = new Date(now);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const rnd = Math.floor(100 + Math.random() * 900);
+  return `INV-VLR-${mm}${dd}-${rnd}`;
 }
 
 function speedOf(s) {
@@ -173,6 +194,28 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
   if (match) {
     resident = match.resident;
     vehicle = match.vehicle;
+    if (resident.cardBlocked) {
+      pushEvent(
+        s,
+        'danger',
+        `🚨 KARTU DIBLOKIR: Percobaan tap kartu hilang ${resident.card} (${resident.name}) ditolak di Gate A!`,
+        now
+      );
+      pushNotification(
+        s,
+        'danger',
+        `Percobaan Pakai Kartu Diblokir (${resident.card})`,
+        `Seseorang mencoba tap kartu akses ${resident.card} yang telah Anda blokir di Gate A. Akses ditolak otomatis.`,
+        now
+      );
+      return {
+        state: s,
+        result: {
+          ok: false,
+          message: `🚨 AKSES DITOLAK: Kartu ${resident.card} (${resident.name}) berstatus DIBLOKIR (Laporan Kartu Hilang)!`,
+        },
+      };
+    }
     plate = vehicle.plate;
     kind = isSubscriptionActive(resident, now) ? 'resident' : 'visitor';
     if (kind === 'visitor') note = ' (langganan habis → tarif tamu)';
@@ -262,10 +305,26 @@ export function payAndExit(state, sessionId, method = 'QRIS', now = Date.now()) 
   const session = s.sessions.find((x) => x.id === sessionId);
   if (!session) return { state, result: { ok: false, message: 'Sesi tidak ditemukan' } };
   const bill = computeFee(s, session, now);
-  if (bill.fee > 0) {
-    s.transactions.unshift({ id: uid('trx'), plate: session.plate, amount: bill.fee, method, at: now, kind: 'visitor' });
-    if (s.transactions.length > 400) s.transactions.length = 400;
-  }
+  const trx = {
+    id: uid('trx'),
+    invoiceNo: makeInvoiceNo(now),
+    plate: session.plate,
+    slotId: session.slotId,
+    durationText: `${bill.minutes} mnt (${bill.hours || 1} jam)`,
+    amount: bill.fee,
+    method,
+    at: now,
+    kind: session.kind === 'resident' ? 'resident' : 'visitor',
+  };
+  s.transactions.unshift(trx);
+  if (s.transactions.length > 400) s.transactions.length = 400;
+  pushNotification(
+    s,
+    'info',
+    `E-Receipt ${trx.invoiceNo} • ${session.plate}`,
+    `Checkout dari Slot ${session.slotId} (${trx.durationText}). Total: ${bill.fee > 0 ? rupiahShort(bill.fee) + ' via ' + method : 'Gratis (' + bill.reason + ')'}.`,
+    now
+  );
   session.phase = 'departing';
   session.phaseAt = now;
   session.exitMethod = method;
@@ -278,7 +337,7 @@ export function payAndExit(state, sessionId, method = 'QRIS', now = Date.now()) 
     `Gate B: ${session.plate} keluar dari ${session.slotId}${bill.fee > 0 ? ` • bayar ${rupiahShort(bill.fee)} via ${method}` : ' • gratis (' + bill.reason + ')'}`,
     now
   );
-  return { state: s, result: { ok: true, message: `${session.plate} keluar. ${bill.fee > 0 ? 'Pembayaran diterima.' : bill.reason}`, fee: bill.fee } };
+  return { state: s, result: { ok: true, message: `${session.plate} keluar. E-Receipt ${trx.invoiceNo} diterbitkan.`, fee: bill.fee, receipt: trx } };
 }
 
 export function extendSession(state, sessionId, hours = 1, method = 'QRIS', now = Date.now()) {
@@ -291,9 +350,27 @@ export function extendSession(state, sessionId, hours = 1, method = 'QRIS', now 
   const amount = bill.fee + hours * t.next;
   session.paid = (session.paid || 0) + amount;
   session.prepaidUntil = Math.max(session.prepaidUntil || now, now) + hours * 3600 * 1000;
-  s.transactions.unshift({ id: uid('trx'), plate: session.plate, amount, method, at: now, kind: 'extend' });
+  const trx = {
+    id: uid('trx'),
+    invoiceNo: makeInvoiceNo(now),
+    plate: session.plate,
+    slotId: session.slotId,
+    durationText: `Extend +${hours} jam`,
+    amount,
+    method,
+    at: now,
+    kind: 'extend',
+  };
+  s.transactions.unshift(trx);
+  pushNotification(
+    s,
+    'success',
+    `Parkir Diperpanjang (+${hours} Jam)`,
+    `E-Receipt ${trx.invoiceNo}: ${session.plate} di Slot ${session.slotId} diperpanjang +${hours} jam (${rupiahShort(amount)}).`,
+    now
+  );
   pushEvent(s, 'success', `${session.plate} memperpanjang parkir +${hours} jam dari aplikasi (${rupiahShort(amount)})`, now);
-  return { state: s, result: { ok: true, message: `Diperpanjang +${hours} jam. Dibayar ${rupiahShort(amount)}.` } };
+  return { state: s, result: { ok: true, message: `Diperpanjang +${hours} jam. E-Receipt ${trx.invoiceNo} (${rupiahShort(amount)}).`, receipt: trx } };
 }
 
 // ---------------------------------------------------------------------------
@@ -360,6 +437,542 @@ export function triggerCoSpike(state, now = Date.now()) {
     s.env.coSpikeUntil = now + 45000;
     pushEvent(s, 'warn', 'Simulasi: kadar CO naik (mesin kendaraan menyala lama di basement)', now);
   });
+}
+
+// ---------------------------------------------------------------------------
+// 1. Blokir Kartu Hilang dari Aplikasi (Instant Lost Card Freeze)
+// ---------------------------------------------------------------------------
+export function toggleBlockAccessCard(state, residentId, reason = 'Kartu Hilang / Dicuri', now = Date.now()) {
+  const s = clone(state);
+  const r = s.residents.find((x) => x.id === residentId);
+  if (!r) return { state, result: { ok: false, message: 'Penghuni tidak ditemukan.' } };
+  r.cardBlocked = !r.cardBlocked;
+  r.cardBlockedReason = r.cardBlocked ? reason : null;
+  r.cardBlockedAt = r.cardBlocked ? now : null;
+
+  if (r.cardBlocked) {
+    pushEvent(s, 'danger', `🪪 KARTU DIBLOKIR: Access Card ${r.card} milik ${r.name} (${r.unit}) dinonaktifkan (${reason})`, now);
+    pushNotification(
+      s,
+      'danger',
+      `Kartu Akses ${r.card} Diblokir`,
+      `Kartu ${r.card} (${r.name}) telah dinonaktifkan karena "${reason}". Segala percobaan tap di Gate A/B otomatis ditolak.`,
+      now
+    );
+  } else {
+    pushEvent(s, 'success', `🪪 KARTU AKTIF: Access Card ${r.card} milik ${r.name} diaktifkan kembali`, now);
+    pushNotification(
+      s,
+      'success',
+      `Kartu Akses ${r.card} Diaktifkan Kembali`,
+      `Kartu ${r.card} (${r.name}) telah aktif dan dapat digunakan kembali di gerbang parkir.`,
+      now
+    );
+  }
+  return {
+    state: s,
+    result: {
+      ok: true,
+      message: r.cardBlocked
+        ? `🔒 Kartu ${r.card} berhasil DIBLOKIR! Coba tap di Gate A untuk menguji penolakan.`
+        : `🔓 Kartu ${r.card} diaktifkan kembali.`,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 2. QR Tamu via WhatsApp (Visitor QR Pass + Share WA + Scan Gate A)
+// ---------------------------------------------------------------------------
+export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate, slotId, hours = 4 }, now = Date.now()) {
+  if (!PLATE_RE.test(normPlate(plate))) {
+    return { state, result: { ok: false, message: 'Format plat nomor tamu tidak valid (contoh: B 8899 GST).' } };
+  }
+  const s = clone(state);
+  const host = s.residents.find((r) => r.id === hostId) || s.residents[0];
+  const cleanPhone = String(guestPhone || '6281234567890').replace(/[^0-9]/g, '');
+  const code = `VQR-${Math.floor(1000 + Math.random() * 9000)}`;
+  const targetSlot =
+    slotId && slotAvailable(s, slotId, now)
+      ? slotId
+      : pickSlot(s, { kind: 'car', now }) || 'B09';
+
+  const pass = {
+    id: uid('gqr'),
+    code,
+    hostId: host.id,
+    hostName: `${host.name} (${host.unit})`,
+    guestName: (guestName || 'Tamu Undangan').slice(0, 40),
+    guestPhone: cleanPhone.startsWith('0') ? `62${cleanPhone.slice(1)}` : cleanPhone || '6281234567890',
+    plate: formatPlate(plate),
+    slotId: targetSlot,
+    validUntil: now + hours * 3600 * 1000,
+    createdAt: now,
+    status: 'ACTIVE',
+  };
+  if (!Array.isArray(s.guestPasses)) s.guestPasses = [];
+  s.guestPasses.unshift(pass);
+
+  pushEvent(s, 'info', `📲 QR Tamu ${code} diterbitkan oleh ${host.name} untuk ${pass.guestName} (${pass.plate} → Slot ${targetSlot})`, now);
+  pushNotification(
+    s,
+    'success',
+    `QR Tamu ${code} Siap Dikirim ke WhatsApp`,
+    `Undangan parkir untuk ${pass.guestName} (${pass.plate}) di Slot ${targetSlot} aktif selama ${hours} jam.`,
+    now
+  );
+  return {
+    state: s,
+    result: {
+      ok: true,
+      message: `QR Pass ${code} berhasil dibuat untuk ${pass.guestName} (Slot ${targetSlot}).`,
+      pass,
+    },
+  };
+}
+
+export function scanGuestQrPass(state, passIdOrCode, now = Date.now()) {
+  const s = clone(state);
+  const pass = (s.guestPasses || []).find((p) => p.id === passIdOrCode || p.code === passIdOrCode);
+  if (!pass) return { state, result: { ok: false, message: 'QR Pass tidak ditemukan.' } };
+  if (pass.status === 'CHECKED_IN') {
+    return { state, result: { ok: false, message: `QR Pass ${pass.code} sudah digunakan (One-Time Pass).` } };
+  }
+  const slotId = slotAvailable(s, pass.slotId, now, { plate: pass.plate })
+    ? pass.slotId
+    : pickSlot(s, { kind: 'car', plate: pass.plate, now }) || pass.slotId;
+
+  pass.status = 'CHECKED_IN';
+  pass.slotId = slotId;
+  s.slots[slotId].bollard = 'down';
+  s.sessions.push({
+    id: uid('ses'),
+    plate: pass.plate,
+    slotId,
+    kind: 'visitor',
+    vehicleType: 'car',
+    model: `Tamu ${pass.guestName}`,
+    color: '#1565c0',
+    entryAt: now,
+    phase: 'arriving',
+    phaseAt: now,
+    paid: 0,
+  });
+  s.gate.a = 'open';
+  s.gate.aAt = now;
+  s.gate.lastPlateA = pass.plate;
+
+  pushEvent(s, 'success', `📲 Gate A QR Scan: ${pass.code} (${pass.guestName} • ${pass.plate}) valid → menuju Slot ${slotId}`, now);
+  pushNotification(
+    s,
+    'info',
+    `Tamu Anda Tiba di Gate A (${pass.plate})`,
+    `${pass.guestName} telah men-scan QR ${pass.code} dan sedang menuju Slot ${slotId}.`,
+    now
+  );
+  return {
+    state: s,
+    result: {
+      ok: true,
+      slotId,
+      message: `✅ QR ${pass.code} Valid! Palang Gate A terbuka — ${pass.plate} menuju Slot ${slotId}.`,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. Valet Parking Request (Titip Mobil di Lobby & Panggil Mobil ke Lobby)
+// ---------------------------------------------------------------------------
+const VALET_ATTENDANTS = ['Hendra S. (ID: VLT-04)', 'Rizky Pratama (ID: VLT-07)', 'Bagus W. (ID: VLT-11)'];
+
+export function requestValetDropoff(state, { residentId, plate, model, lobby = 'Lobby Utara Tower A' }, now = Date.now()) {
+  const rawPlate = formatPlate(plate || 'B 8821 VLT');
+  if (!PLATE_RE.test(normPlate(rawPlate))) {
+    return { state, result: { ok: false, message: 'Masukkan plat nomor kendaraan yang valid.' } };
+  }
+  if (sessionByPlate(state, rawPlate)) {
+    return { state, result: { ok: false, message: `${rawPlate} sudah tercatat di dalam basement.` } };
+  }
+  const s = clone(state);
+  const res = s.residents.find((r) => r.id === residentId);
+  const slotId =
+    (res?.assignedSlot && slotAvailable(s, res.assignedSlot, now, { residentId: res.id }))
+      ? res.assignedSlot
+      : SLOTS.find((g) => g.special === 'vip' && slotAvailable(s, g.id, now))?.id || pickSlot(s, { kind: 'car', now });
+
+  if (!slotId) return { state, result: { ok: false, message: 'Slot Valet/Mobil sedang penuh.' } };
+
+  const ticketNo = `VLT-${Math.floor(100 + Math.random() * 899)}`;
+  const attendant = VALET_ATTENDANTS[Math.floor(Math.random() * VALET_ATTENDANTS.length)];
+  s.slots[slotId].bollard = 'down';
+  s.sessions.push({
+    id: uid('ses'),
+    plate: rawPlate,
+    slotId,
+    kind: res ? 'resident' : 'visitor',
+    residentId: res?.id || null,
+    vehicleType: 'car',
+    model: model || 'Toyota Alphard',
+    color: '#c9a227',
+    valetTicket: ticketNo,
+    entryAt: now,
+    phase: 'arriving',
+    phaseAt: now,
+    paid: 0,
+  });
+  s.gate.a = 'open';
+  s.gate.aAt = now;
+  s.gate.lastPlateA = rawPlate;
+
+  const vlt = {
+    id: uid('vlt'),
+    ticketNo,
+    residentId: res?.id || null,
+    ownerName: res ? `${res.name} (${res.unit})` : 'Tamu VIP Valet',
+    plate: rawPlate,
+    model: model || 'Toyota Alphard',
+    slotId,
+    lobby,
+    attendant,
+    keyBox: `Kotak Kunci #${slotId}`,
+    status: 'PARKED',
+    updatedAt: now,
+  };
+  if (!Array.isArray(s.valetRequests)) s.valetRequests = [];
+  s.valetRequests.unshift(vlt);
+
+  pushEvent(s, 'success', `🛎️ Valet ${ticketNo}: Petugas ${attendant} memarkirkan ${rawPlate} dari ${lobby} ke Slot ${slotId}`, now);
+  pushNotification(
+    s,
+    'success',
+    `Valet Tiket ${ticketNo} • ${rawPlate}`,
+    `Mobil Anda sedang diparkirkan oleh ${attendant} menuju Slot ${slotId}. Kunci tersimpan di ${vlt.keyBox}.`,
+    now
+  );
+  return {
+    state: s,
+    result: {
+      ok: true,
+      slotId,
+      message: `🛎️ Tiket ${ticketNo}: Petugas ${attendant} membawa ${rawPlate} masuk dari ${lobby} ke Slot ${slotId}.`,
+    },
+  };
+}
+
+export function summonValetCar(state, valetId, now = Date.now()) {
+  const s = clone(state);
+  const vlt = (s.valetRequests || []).find((v) => v.id === valetId || v.ticketNo === valetId);
+  if (!vlt) return { state, result: { ok: false, message: 'Tiket Valet tidak ditemukan.' } };
+  const ses = sessionByPlate(s, vlt.plate);
+  vlt.status = 'SUMMONED';
+  vlt.updatedAt = now;
+
+  if (ses && ses.phase === 'parked') {
+    const exitRes = payAndExit(s, ses.id, 'VIP Valet Service', now);
+    pushNotification(
+      exitRes.state,
+      'info',
+      `🛎️ Mobil ${vlt.plate} Sedang Diantar ke ${vlt.lobby}`,
+      `Petugas ${vlt.attendant} sedang mengeluarkan ${vlt.model} dari Slot ${vlt.slotId} menuju ${vlt.lobby}.`,
+      now
+    );
+    return {
+      state: exitRes.state,
+      result: {
+        ok: true,
+        message: `🛎️ Petugas ${vlt.attendant} sedang mengantar ${vlt.plate} dari Slot ${vlt.slotId} ke ${vlt.lobby}!`,
+      },
+    };
+  }
+
+  pushNotification(
+    s,
+    'info',
+    `🛎️ Mobil ${vlt.plate} Siap di ${vlt.lobby}`,
+    `Permintaan Valet ${vlt.ticketNo} diproses oleh ${vlt.attendant}.`,
+    now
+  );
+  return {
+    state: s,
+    result: { ok: true, message: `🛎️ Mobil ${vlt.plate} sedang disiapkan menuju ${vlt.lobby}.` },
+  };
+}
+
+export function markAllNotificationsRead(state) {
+  return patchState(state, (s) => {
+    (s.notifications || []).forEach((n) => {
+      n.read = true;
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Deteksi Salah Slot (Wrong-Slot Intrusion Alert)
+// ---------------------------------------------------------------------------
+export function simulateIntrusion(state, preferredSlotId = null, now = Date.now()) {
+  const s = clone(state);
+  // Cari slot dedicated penghuni di Zone A yang sedang kosong
+  let targetId =
+    preferredSlotId && s.slots[preferredSlotId]?.assignedTo && !sessionBySlot(s, preferredSlotId)
+      ? preferredSlotId
+      : SLOTS.find((g) => g.zone === 'A' && s.slots[g.id]?.assignedTo && !sessionBySlot(s, g.id))?.id;
+
+  if (!targetId) {
+    targetId = 'A05';
+    s.sessions = s.sessions.filter((x) => x.slotId !== targetId);
+  }
+
+  const st = s.slots[targetId];
+  const owner = s.residents.find((r) => r.id === st.assignedTo);
+  st.bollard = 'down';
+  st.distance = 52;
+  st.status = classifyDistance(52, 'car');
+  st.pendingSince = null;
+
+  const intruderPlate = `B ${8100 + Math.floor(Math.random() * 899)} SLR`;
+  s.sessions.push({
+    id: uid('ses'),
+    plate: intruderPlate,
+    slotId: targetId,
+    kind: 'visitor',
+    residentId: null,
+    intruder: true,
+    vehicleType: 'car',
+    model: 'Honda HR-V',
+    color: '#c62828',
+    entryAt: now - 4 * 60 * 1000,
+    phase: 'parked',
+    phaseAt: now,
+    paid: 0,
+  });
+
+  pushEvent(
+    s,
+    'danger',
+    `🚨 INTRUSI SALAH SLOT: Tamu (${intruderPlate}) parkir di Slot Dedicated ${targetId} milik ${owner?.name || 'Penghuni'} (${owner?.unit || 'Tower A'})!`,
+    now
+  );
+  return {
+    state: s,
+    result: {
+      ok: true,
+      slotId: targetId,
+      message: `🚨 Simulasi Intrusi Aktif: ${intruderPlate} menyerobot Slot Dedicated ${targetId} (Milik ${owner?.name})!`,
+    },
+  };
+}
+
+export function resolveIntrusion(state, slotId, now = Date.now()) {
+  const s = clone(state);
+  const ses = sessionBySlot(s, slotId);
+  const st = s.slots[slotId];
+  if (!st) return { state, result: { ok: false, message: 'Slot tidak ditemukan.' } };
+
+  // Cari slot tamu kosong di Zone B
+  const freeVisitorSlot = SLOTS.find(
+    (g) => g.zone === 'B' && !g.special && !isOccupiedStatus(s.slots[g.id].status) && !sessionBySlot(s, g.id)
+  );
+
+  if (ses && freeVisitorSlot) {
+    ses.slotId = freeVisitorSlot.id;
+    ses.intruder = false;
+    s.slots[freeVisitorSlot.id].distance = 58;
+    s.slots[freeVisitorSlot.id].status = 'OCCUPIED';
+  } else if (ses) {
+    s.sessions = s.sessions.filter((x) => x.id !== ses.id);
+  }
+
+  st.distance = emptyDistance('car');
+  st.status = 'EMPTY';
+  st.pendingSince = null;
+  if (SLOT_MAP[slotId]?.hasBollard) st.bollard = 'up';
+
+  pushEvent(
+    s,
+    'success',
+    `👮 Sekuriti: Kendaraan pelanggar di ${slotId} dipindahkan ke ${freeVisitorSlot?.id || 'Gate Keluar'} & Smart Bollard ${slotId} dikunci kembali.`,
+    now
+  );
+  return {
+    state: s,
+    result: {
+      ok: true,
+      message: `Pelanggaran di ${slotId} diselesaikan. Kendaraan dipindahkan ke ${freeVisitorSlot?.id || 'luar'} & Bollard dinaikkan.`,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Smart EV Charging Queue & Billing kWh (Slot B01–B04)
+// ---------------------------------------------------------------------------
+export function assignEvFromQueue(state, slotId = 'B03', now = Date.now()) {
+  const s = clone(state);
+  if (!EV_STATIONS[slotId]) return { state, result: { ok: false, message: 'Pilih slot EV (B01–B04).' } };
+  if (sessionBySlot(s, slotId) || isOccupiedStatus(s.slots[slotId]?.status)) {
+    return { state, result: { ok: false, message: `Stasiun ${slotId} sedang digunakan.` } };
+  }
+  const nextEv = (s.evQueue || [])[0] || {
+    id: uid('evq'),
+    plate: 'B 1920 ION',
+    model: 'Hyundai Ioniq 5',
+    owner: 'Tamu EV Fast Charge',
+  };
+  if (s.evQueue?.length) s.evQueue.shift();
+
+  s.slots[slotId].distance = 48;
+  s.slots[slotId].status = 'OCCUPIED';
+  s.sessions.push({
+    id: uid('ses'),
+    plate: nextEv.plate,
+    slotId,
+    kind: 'visitor',
+    vehicleType: 'car',
+    model: nextEv.model || 'Hyundai Ioniq 5',
+    color: '#1e88e5',
+    ev: true,
+    evCharging: true,
+    soc: 32,
+    targetSoc: 90,
+    kwhDelivered: 4.2,
+    idleMinutes: 0,
+    entryAt: now,
+    phase: 'parked',
+    phaseAt: now,
+    paid: 0,
+  });
+
+  pushEvent(s, 'success', `⚡ EV Charger ${slotId}: ${nextEv.plate} (${nextEv.model}) mulai mengisi daya dari 32% SoC`, now);
+  return { state: s, result: { ok: true, message: `⚡ ${nextEv.plate} terhubung ke ${EV_STATIONS[slotId].name}.` } };
+}
+
+export function addEvQueueItem(state, { plate, model, owner }, now = Date.now()) {
+  const raw = formatPlate(plate || 'B 7700 EVQ');
+  const s = clone(state);
+  if (!Array.isArray(s.evQueue)) s.evQueue = [];
+  s.evQueue.push({
+    id: uid('evq'),
+    plate: raw,
+    model: model || 'BYD Atto 3',
+    owner: owner || 'Penghuni / Tamu EV',
+    requestedPower: '50 kW DC',
+    createdAt: now,
+  });
+  pushEvent(s, 'info', `⚡ Antrean EV: ${raw} (${model || 'EV'}) masuk daftar tunggu pengisian daya`, now);
+  return { state: s, result: { ok: true, message: `${raw} ditambahkan ke antrean EV Charging.` } };
+}
+
+// ---------------------------------------------------------------------------
+// Simulasi Time-Lapse 24 Jam Apartemen (Slider 00:00 – 23:59)
+// ---------------------------------------------------------------------------
+const HOUR_RESIDENT_COUNT = [16, 17, 17, 17, 17, 16, 13, 9, 6, 5, 5, 6, 7, 6, 6, 7, 9, 12, 15, 17, 17, 17, 17, 16];
+const HOUR_VISITOR_COUNT = [2, 1, 1, 1, 1, 2, 3, 5, 7, 9, 11, 12, 13, 12, 11, 11, 12, 13, 14, 13, 11, 8, 5, 3];
+const HOUR_MOTO_COUNT = [28, 29, 29, 29, 28, 25, 19, 14, 11, 10, 11, 14, 17, 15, 13, 14, 18, 23, 27, 30, 31, 30, 29, 28];
+
+export function applyTimeLapseHour(state, hour, now = Date.now()) {
+  const h = Math.max(0, Math.min(23, Math.round(hour)));
+  const s = clone(state);
+  s.sim.timelapseHour = h;
+  s.sim.autoTraffic = false;
+
+  // Reset seluruh slot & sesi ke kondisi deterministik sesuai jam h
+  SLOTS.forEach((g) => {
+    const st = s.slots[g.id];
+    st.distance = emptyDistance(g.kind);
+    st.status = 'EMPTY';
+    st.pendingSince = null;
+    if (g.hasBollard) st.bollard = st.assignedTo ? 'up' : 'down';
+  });
+  s.sessions = [];
+
+  const resTarget = HOUR_RESIDENT_COUNT[h] ?? 10;
+  const visTarget = HOUR_VISITOR_COUNT[h] ?? 7;
+  const motoTarget = HOUR_MOTO_COUNT[h] ?? 15;
+
+  // 1) Tempatkan mobil penghuni di Zone A
+  s.residents.slice(0, resTarget).forEach((r, idx) => {
+    const slotId = r.assignedSlot;
+    if (!slotId || !s.slots[slotId]) return;
+    const v = r.vehicles[0];
+    const dist = 42 + ((idx * 9) % 45);
+    s.slots[slotId].distance = dist;
+    s.slots[slotId].status = classifyDistance(dist, 'car');
+    s.slots[slotId].bollard = 'down';
+    s.sessions.push({
+      id: uid('ses'),
+      plate: v.plate,
+      slotId,
+      kind: 'resident',
+      residentId: r.id,
+      vehicleType: 'car',
+      model: v.model,
+      color: v.color,
+      entryAt: now - ((idx % 6) + 1) * 3600 * 1000,
+      phase: 'parked',
+      phaseAt: now,
+      paid: 0,
+    });
+  });
+
+  // 2) Tempatkan mobil tamu & EV di Zone B
+  const zoneBSlots = SLOTS.filter((g) => g.zone === 'B' && g.kind === 'car');
+  const visitorModels = [
+    ['B 1029 EVX', 'BYD Atto 3', '#1e88e5', true],
+    ['B 8080 EVF', 'Wuling Air EV', '#80cbc4', true],
+    ['B 7781 TMU', 'Toyota Avanza', '#cfd8dc', false],
+    ['D 2290 KLM', 'Honda HR-V', '#c62828', false],
+    ['B 5150 GRB', 'Toyota Corolla Cross', '#e7dcc0', false],
+    ['D 9012 ZXA', 'Mitsubishi Xpander', '#90a4ae', false],
+    ['B 3344 KUR', 'Suzuki Ertiga', '#fafafa', false],
+    ['D 6620 TAM', 'Toyota Fortuner', '#212121', false],
+  ];
+  zoneBSlots.slice(0, visTarget).forEach((g, idx) => {
+    const [plate, model, color, isEv] = visitorModels[idx % visitorModels.length];
+    const uniquePlate = idx < visitorModels.length ? plate : `${plate.slice(0, 5)}${10 + idx}`;
+    const dist = g.id === 'B13' && h >= 18 ? 19 : 46 + ((idx * 11) % 48);
+    s.slots[g.id].distance = dist;
+    s.slots[g.id].status = classifyDistance(dist, 'car');
+    s.sessions.push({
+      id: uid('ses'),
+      plate: uniquePlate,
+      slotId: g.id,
+      kind: 'visitor',
+      vehicleType: 'car',
+      model,
+      color,
+      ev: isEv || g.special === 'ev',
+      evCharging: g.special === 'ev',
+      soc: g.id === 'B01' ? 100 : 55 + ((idx * 13) % 40),
+      targetSoc: 90,
+      kwhDelivered: 14 + idx * 3.5,
+      idleMinutes: g.id === 'B01' ? 19 : 0,
+      entryAt: now - ((idx % 4) + 1) * 2400 * 1000,
+      phase: 'parked',
+      phaseAt: now,
+      paid: 0,
+    });
+  });
+
+  // 3) Tempatkan motor di Zone C
+  const zoneCSlots = SLOTS.filter((g) => g.zone === 'C');
+  zoneCSlots.slice(0, motoTarget).forEach((g, idx) => {
+    const dist = 36 + ((idx * 7) % 38);
+    s.slots[g.id].distance = dist;
+    s.slots[g.id].status = classifyDistance(dist, 'moto');
+    s.sessions.push({
+      id: uid('ses'),
+      plate: `D ${3100 + idx * 17} MTR`,
+      slotId: g.id,
+      kind: idx % 2 === 0 ? 'resident' : 'visitor',
+      vehicleType: 'moto',
+      model: 'Honda Vario 160',
+      color: '#334155',
+      entryAt: now - ((idx % 5) + 1) * 1800 * 1000,
+      phase: 'parked',
+      phaseAt: now,
+      paid: 0,
+    });
+  });
+
+  return s;
 }
 
 // ---------------------------------------------------------------------------
@@ -449,6 +1062,22 @@ export function tick(state, now = Date.now()) {
     if (fanOn !== e.fanOn) pushEvent(s, fanOn ? 'warn' : 'info', fanOn ? `Exhaust fan ON — CO ${e.co} ppm` : 'Exhaust fan OFF — kualitas udara normal', now);
     e.fanOn = fanOn;
     e.lastAt = now;
+  }
+
+  // 5b) Progres pengisian daya EV di B01–B04 (setiap 4 detik)
+  if (now - (state.lastEvTickAt || 0) > 4000) {
+    const ns = w();
+    ns.lastEvTickAt = now;
+    ns.sessions.forEach((ses) => {
+      if (ses.evCharging && EV_STATIONS[ses.slotId]) {
+        if ((ses.soc || 50) < 100) {
+          ses.soc = Math.min(100, (ses.soc || 50) + 1);
+          ses.kwhDelivered = Math.round(((ses.kwhDelivered || 10) + 0.45) * 10) / 10;
+        } else {
+          ses.idleMinutes = (ses.idleMinutes || 0) + 1;
+        }
+      }
+    });
   }
 
   // 6) Auto-traffic (lalu lintas otomatis untuk demo)

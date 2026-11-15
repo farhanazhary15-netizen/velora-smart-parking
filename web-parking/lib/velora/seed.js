@@ -1,6 +1,6 @@
-import { SLOTS } from './layout';
-import { classifyDistance, emptyDistance } from './sensor';
-import { STATE_VERSION } from './constants';
+import { SLOTS } from './layout.js';
+import { classifyDistance, emptyDistance } from './sensor.js';
+import { STATE_VERSION } from './constants.js';
 
 // Data penghuni demo — Tower A & Tower B Velora Residence
 const RESIDENT_ROWS = [
@@ -117,11 +117,37 @@ export function createSeed(now = Date.now()) {
     if (!homeResidents.includes(r.id) && r.assignedSlot) slots[r.assignedSlot].bollard = 'up';
   });
 
-  // Tamu di Zone B
+  // Tamu di Zone B (termasuk EV Charging di B01 & B02)
   const visitorSlots = ['B05', 'B06', 'B08', 'B13', 'B15', 'B17', 'B02'];
   VISITOR_CARS.forEach(([plate, model, color, ev], i) => {
-    park(visitorSlots[i], plate, 'visitor', { model, color, ev: !!ev, hoursAgo: 0.4 + i * 0.6 });
+    park(visitorSlots[i], plate, 'visitor', {
+      model,
+      color,
+      ev: !!ev,
+      hoursAgo: 0.4 + i * 0.6,
+      ...(visitorSlots[i] === 'B02'
+        ? { evCharging: true, soc: 68, targetSoc: 90, kwhDelivered: 24.5, idleMinutes: 0 }
+        : {}),
+    });
   });
+  // Tambah 1 EV di B01 yang sudah 100% penuh dan terkena peringatan Idle Fee
+  park(
+    'B01',
+    'B 8080 EVF',
+    'visitor',
+    {
+      model: 'Wuling Air EV',
+      color: '#80cbc4',
+      ev: true,
+      evCharging: true,
+      soc: 100,
+      targetSoc: 100,
+      kwhDelivered: 18.2,
+      idleMinutes: 19,
+      hoursAgo: 1.8,
+    },
+    52
+  );
   // Satu kendaraan terlalu mundur → demo alert
   slots.B13.distance = 19;
   slots.B13.status = classifyDistance(19, 'car');
@@ -153,11 +179,71 @@ export function createSeed(now = Date.now()) {
   slots.A19.bollard = 'up';
 
   const transactions = [
-    { id: uid('trx'), plate: 'D 7781 KUR', amount: 8000, method: 'QRIS', at: now - 5.2 * H, kind: 'visitor' },
-    { id: uid('trx'), plate: 'B 5521 TGR', amount: 11000, method: 'E-Money', at: now - 4.1 * H, kind: 'visitor' },
-    { id: uid('trx'), plate: 'D 3301 MTR', amount: 2000, method: 'QRIS', at: now - 3.6 * H, kind: 'visitor' },
-    { id: uid('trx'), plate: 'B 9090 VIP', amount: 5000, method: 'QRIS', at: now - 2 * H, kind: 'booking' },
-    { id: uid('trx'), plate: 'D 6620 TAM', amount: 14000, method: 'Tunai', at: now - 1.3 * H, kind: 'visitor' },
+    { id: uid('trx'), invoiceNo: 'INV-VLR-261101', plate: 'D 7781 KUR', slotId: 'B05', durationText: '2 jam 15 mnt', amount: 8000, method: 'QRIS', at: now - 5.2 * H, kind: 'visitor' },
+    { id: uid('trx'), invoiceNo: 'INV-VLR-261102', plate: 'B 5521 TGR', slotId: 'B08', durationText: '3 jam 05 mnt', amount: 11000, method: 'E-Money', at: now - 4.1 * H, kind: 'visitor' },
+    { id: uid('trx'), invoiceNo: 'INV-VLR-261103', plate: 'D 3301 MTR', slotId: 'C04', durationText: '1 jam 40 mnt', amount: 2000, method: 'QRIS', at: now - 3.6 * H, kind: 'visitor' },
+    { id: uid('trx'), invoiceNo: 'INV-VLR-261104', plate: 'B 9090 VIP', slotId: 'A19', durationText: 'Reservasi VIP', amount: 5000, method: 'QRIS', at: now - 2 * H, kind: 'booking' },
+    { id: uid('trx'), invoiceNo: 'INV-VLR-261105', plate: 'D 6620 TAM', slotId: 'B17', durationText: '3 jam 50 mnt', amount: 14000, method: 'Tunai', at: now - 1.3 * H, kind: 'visitor' },
+  ];
+
+  const guestPasses = [
+    {
+      id: uid('gqr'),
+      code: 'VQR-8821',
+      hostId: 'R01',
+      hostName: 'Nadia Putri (Tower A • Unit 1204)',
+      guestName: 'Bpk. Dimas Pratama',
+      guestPhone: '6281234567890',
+      plate: 'B 9191 GST',
+      slotId: 'B09',
+      validUntil: now + 4 * H,
+      createdAt: now - 25 * 60 * 1000,
+      status: 'ACTIVE', // ACTIVE | CHECKED_IN | EXPIRED
+    },
+  ];
+
+  const valetRequests = [
+    {
+      id: uid('vlt'),
+      ticketNo: 'VLT-901',
+      residentId: 'R01',
+      ownerName: 'Nadia Putri (Unit 1204)',
+      plate: 'B 1240 VLR',
+      model: 'Toyota Corolla Cross',
+      slotId: 'A17',
+      lobby: 'Lobby Utara Tower A',
+      attendant: 'Hendra S. (ID: VLT-04)',
+      keyBox: 'Kotak Kunci #A-17',
+      status: 'PARKED', // REQUESTED | PARKED | SUMMONED | COMPLETED
+      updatedAt: now - 45 * 60 * 1000,
+    },
+  ];
+
+  const notifications = [
+    {
+      id: uid('ntf'),
+      at: now - 2 * 60 * 1000,
+      level: 'danger',
+      title: 'Peringatan Sensor Ultrasonik (Slot B13)',
+      body: 'Jarak bumper kendaraan D 2290 KLM hanya 19 cm dari dinding belakang (<25 cm).',
+      read: false,
+    },
+    {
+      id: uid('ntf'),
+      at: now - 8 * 60 * 1000,
+      level: 'warn',
+      title: 'EV Charger B01 Penuh (100% SoC • Idle 19m)',
+      body: 'Baterai Wuling Air EV (B 8080 EVF) sudah penuh. Harap pindahkan kendaraan untuk menghindari denda Idle Fee.',
+      read: false,
+    },
+    {
+      id: uid('ntf'),
+      at: now - 24 * 60 * 1000,
+      level: 'success',
+      title: 'QR Pass Tamu VQR-8821 Siap Digunakan',
+      body: 'Undangan parkir untuk Bpk. Dimas Pratama (B 9191 GST • Slot B09) aktif selama 4 jam.',
+      read: false,
+    },
   ];
 
   return {
@@ -168,6 +254,9 @@ export function createSeed(now = Date.now()) {
     sessions,
     bookings,
     transactions,
+    guestPasses,
+    valetRequests,
+    notifications,
     events: [
       { id: uid('ev'), at: now - 60 * 1000, level: 'danger', text: 'Slot B13: bumper hanya 19 cm dari dinding (TOO CLOSE)' },
       { id: uid('ev'), at: now - 4 * 60 * 1000, level: 'success', text: 'Gate A: B 1029 EVX masuk → diarahkan ke B02 (EV Charger)' },
@@ -175,7 +264,11 @@ export function createSeed(now = Date.now()) {
     ],
     gate: { a: 'closed', aAt: 0, b: 'closed', bAt: 0, antiPassback: true, lastPlateA: null, lastPlateB: null },
     env: { temp: 27.4, humidity: 64, co: 12, fan: 'auto', fanOn: false, coSpikeUntil: 0 },
-    sim: { autoTraffic: false, speed: 1, lastAutoAt: now },
+    evQueue: [
+      { id: uid('evq'), plate: 'B 88 CLR', model: 'Hyundai Ioniq 5', owner: 'Clara Wijaya (Unit 2101)', requestedPower: '50 kW DC', createdAt: now - 12 * 60 * 1000 },
+      { id: uid('evq'), plate: 'B 2005 SJK', model: 'Tesla Model 3', owner: 'Sarah Jenkins (Unit 2005)', requestedPower: '50 kW DC', createdAt: now - 5 * 60 * 1000 },
+    ],
+    sim: { autoTraffic: false, speed: 1, lastAutoAt: now, timelapseHour: null },
     lastTickAt: now,
   };
 }

@@ -85,7 +85,7 @@ export default function Modals({
       setError('');
       closeAdminLogin();
     } else {
-      setError('Kredensial tidak valid. Gunakan ADMIN / ADMIN atau KORLAP / ICT.');
+      setError('PIN Keamanan Admin tidak valid.');
       setPassword('');
     }
   };
@@ -185,7 +185,7 @@ export default function Modals({
           }}>
             <button
               type="button"
-              onClick={() => fillDemoCredentials('ADMIN', 'ADMIN')}
+              onClick={() => fillDemoCredentials('ADMIN', '150406')}
               style={{
                 flex: 1,
                 padding: '7px 10px',
@@ -197,23 +197,7 @@ export default function Modals({
                 color: '#38bdf8',
               }}
             >
-              ⚡ Auto-Fill Komersial (ADMIN)
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemoCredentials('KORLAP', 'ICT')}
-              style={{
-                flex: 1,
-                padding: '7px 10px',
-                borderRadius: '8px',
-                fontSize: '11px',
-                fontWeight: 700,
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                color: '#f87171',
-              }}
-            >
-              🎓 Auto-Fill Kampus (KORLAP)
+              ⚡ Auto-Fill PIN Admin (150406)
             </button>
           </div>
 
@@ -221,17 +205,17 @@ export default function Modals({
             <label>Username</label>
             <input
               autoComplete="username"
-              placeholder="ADMIN atau KORLAP"
+              placeholder="ADMIN"
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
-            <label>Password</label>
+            <label>PIN Keamanan Admin</label>
             <div className="password-wrap">
               <input
                 type="password"
                 autoComplete="current-password"
-                placeholder="ADMIN atau ICT"
+                placeholder="Masukkan PIN 6 digit (150406)"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

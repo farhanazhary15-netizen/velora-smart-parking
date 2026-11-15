@@ -37,10 +37,13 @@ export default function TabSubscription() {
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('sp_subscriptions'));
-      if (saved && saved.length) setSubscriptions(saved);
+      const raw = localStorage.getItem('sp_subscriptions');
+      const saved = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(saved) && saved.length) setSubscriptions(saved);
       else setSubscriptions(DEFAULT_SUBSCRIPTIONS);
-    } catch(e) { setSubscriptions(DEFAULT_SUBSCRIPTIONS); }
+    } catch {
+      setSubscriptions(DEFAULT_SUBSCRIPTIONS);
+    }
   }, []);
 
   useEffect(() => {

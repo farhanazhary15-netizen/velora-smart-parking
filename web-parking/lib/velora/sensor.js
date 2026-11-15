@@ -1,4 +1,4 @@
-import { THRESHOLDS, SENSOR_RANGE } from './constants';
+import { THRESHOLDS, SENSOR_RANGE } from './constants.js';
 
 /** Klasifikasi pembacaan jarak ultrasonik → status slot. */
 export function classifyDistance(cm, kind = 'car', fault = false) {

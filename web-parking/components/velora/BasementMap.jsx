@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   SLOTS,
   SLOT_MAP,
@@ -17,12 +17,12 @@ import {
 } from '../../lib/velora/layout';
 import { ARRIVE_MS, DEPART_MS, SLOT_STATUS_META } from '../../lib/velora/constants';
 import { slotView } from '../../lib/velora/selectors';
+import { getVehicleSpec } from '../../lib/velora/specs';
+import { applyTimeLapseHour } from '../../lib/velora/engine';
+import { setState } from '../../lib/velora/store';
 
 // ============================================================================
-// BASEMENT MAP — Denah Interaktif Top-Down Basement B1 Velora Residence
-// Menampilkan posisi mobil/motor aktual sesuai jarak sensor ultrasonik (cm),
-// gelombang sonar aktif, palang Smart Bollard, rute jalan kaki dari Lift,
-// serta animasi kendaraan masuk/keluar melalui one-way loop.
+// BASEMENT MAP — Denah Interaktif 60fps Smooth Animation & Live Spec Overlay
 // ============================================================================
 
 const VIEWBOX_PRESETS = {
@@ -40,9 +40,16 @@ const TONE_COLOR = {
   fault: '#64748b',
 };
 
-/** Interpolasi posisi (x, y, sudut) sepanjang polyline untuk animasi kendaraan */
-function pointAtProgress(points, t) {
+/** Cubic ease-in-out agar pergerakan mobil sangat halus saat mulai jalan & mengerem */
+function easeInOutCubic(x) {
+  const t = Math.min(1, Math.max(0, x));
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/** Interpolasi posisi (x, y, sudut) sepanjang polyline dengan sudut belok halus */
+function pointAtProgress(points, rawProgress) {
   if (!points || points.length === 0) return { x: 0, y: 0, angle: 0 };
+  const t = easeInOutCubic(rawProgress);
   if (points.length === 1 || t <= 0) {
     const dx = (points[1]?.[0] ?? points[0][0]) - points[0][0];
     const dy = (points[1]?.[1] ?? points[0][1]) - points[0][1];
@@ -56,26 +63,37 @@ function pointAtProgress(points, t) {
     total += len;
   }
   let target = Math.min(1, Math.max(0, t)) * total;
-  for (const seg of segs) {
-    if (target <= seg.len || seg === segs[segs.length - 1]) {
+  for (let idx = 0; idx < segs.length; idx++) {
+    const seg = segs[idx];
+    if (target <= seg.len || idx === segs.length - 1) {
       const r = seg.len > 0 ? target / seg.len : 0;
       const x = seg.a[0] + (seg.b[0] - seg.a[0]) * r;
       const y = seg.a[1] + (seg.b[1] - seg.a[1]) * r;
       const angle = (Math.atan2(seg.b[1] - seg.a[1], seg.b[0] - seg.a[0]) * 180) / Math.PI;
-      return { x, y, angle };
+      return { x, y, angle, segIndex: idx, segCount: segs.length };
     }
     target -= seg.len;
   }
   const last = points[points.length - 1];
-  return { x: last[0], y: last[1], angle: 0 };
+  return { x: last[0], y: last[1], angle: 0, segIndex: segs.length - 1, segCount: segs.length };
 }
 
-/** Ilustrasi Top-Down Mobil (SVG Vektor) */
-function TopDownCar({ x, y, facing = 'down', color = '#e7dcc0', highlight = false, alert = false }) {
+/** Ilustrasi Top-Down Mobil (SVG Vektor + Sorot Lampu Depan saat Jalan) */
+function TopDownCar({ x, y, facing = 'down', color = '#e7dcc0', highlight = false, alert = false, moving = false }) {
   const rot = facing === 'up' ? 180 : 0;
   const stroke = alert ? '#e5484d' : highlight ? '#c9a227' : '#334155';
   return (
-    <g transform={`translate(${x}, ${y}) rotate(${rot})`}>
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rot})`}
+      style={!moving ? { transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
+    >
+      {/* Sorot lampu depan saat mobil sedang bergerak */}
+      {moving && (
+        <g opacity="0.55">
+          <polygon points="-16,40 -28,85 -4,85" fill="url(#headlightBeam)" />
+          <polygon points="16,40 4,85 28,85" fill="url(#headlightBeam)" />
+        </g>
+      )}
       {/* Bayangan */}
       <rect x="-21" y="-42" width="42" height="84" rx="12" fill="rgba(15,23,42,0.16)" transform="translate(2, 3)" />
       {/* Roda */}
@@ -87,7 +105,7 @@ function TopDownCar({ x, y, facing = 'down', color = '#e7dcc0', highlight = fals
       <rect x="-20" y="-42" width="40" height="84" rx="11" fill={color} stroke={stroke} strokeWidth={highlight || alert ? 2.2 : 1.4} />
       {/* Kap mesin & garis bodi */}
       <path d="M-15 22 L-13 38 L13 38 L15 22" fill="none" stroke="rgba(15,23,42,0.22)" strokeWidth="1" />
-      {/* Kaca depan (menghadap bawah = arah jalur saat facing='down') */}
+      {/* Kaca depan */}
       <path d="M-16 10 L16 10 L13 24 L-13 24 Z" fill="#1e293b" opacity="0.88" />
       {/* Atap kabin */}
       <rect x="-15" y="-16" width="30" height="25" rx="5" fill="rgba(255,255,255,0.45)" stroke="rgba(15,23,42,0.18)" strokeWidth="1" />
@@ -107,18 +125,18 @@ function TopDownCar({ x, y, facing = 'down', color = '#e7dcc0', highlight = fals
 }
 
 /** Ilustrasi Top-Down Motor (SVG Vektor) */
-function TopDownMoto({ x, y, facing = 'down', color = '#334155', highlight = false }) {
+function TopDownMoto({ x, y, facing = 'down', color = '#334155', highlight = false, moving = false }) {
   const rot = facing === 'up' ? 180 : 0;
   return (
-    <g transform={`translate(${x}, ${y}) rotate(${rot})`}>
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rot})`}
+      style={!moving ? { transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
+    >
       <rect x="-6" y="-20" width="12" height="40" rx="5" fill="rgba(15,23,42,0.15)" transform="translate(1.5, 2)" />
-      {/* Roda belakang & depan */}
       <rect x="-2.5" y="-21" width="5" height="9" rx="2" fill="#0f172a" />
       <rect x="-2.5" y="12" width="5" height="9" rx="2" fill="#0f172a" />
-      {/* Bodi & jok */}
       <rect x="-5.5" y="-14" width="11" height="28" rx="5" fill={color} stroke={highlight ? '#c9a227' : '#0f172a'} strokeWidth="1.2" />
       <rect x="-4" y="-9" width="8" height="14" rx="3" fill="#0f172a" />
-      {/* Stang */}
       <line x1="-9" y1="9" x2="9" y2="9" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
       <circle cx="0" cy="13" r="2.2" fill="#fef08a" />
     </g>
@@ -136,7 +154,41 @@ export default function BasementMap({
   compact = false,
 }) {
   const [hoverSlot, setHoverSlot] = useState(null);
-  const currentNow = now || state.lastTickAt || Date.now();
+  const [rafNow, setRafNow] = useState(null);
+  const [iso3d, setIso3d] = useState(false);
+  const [timelapsePlaying, setTimelapsePlaying] = useState(false);
+
+  const movingSessions = state.sessions.filter((s) => s.phase === 'arriving' || s.phase === 'departing');
+  const hasMoving = movingSessions.length > 0;
+
+  // Auto-play Time-Lapse 24 jam (ringan: 1 step tiap 900ms, berhenti saat di-pause)
+  useEffect(() => {
+    if (!timelapsePlaying) return;
+    const timer = setInterval(() => {
+      setState((prev) => {
+        const nextHour = ((prev.sim?.timelapseHour ?? new Date().getHours()) + 1) % 24;
+        return applyTimeLapseHour(prev, nextHour, Date.now());
+      });
+    }, 900);
+    return () => clearInterval(timer);
+  }, [timelapsePlaying]);
+
+  // 60fps requestAnimationFrame loop saat ada mobil bergerak masuk/keluar!
+  useEffect(() => {
+    if (!hasMoving) {
+      setRafNow(null);
+      return;
+    }
+    let frameId;
+    const loop = () => {
+      setRafNow(Date.now());
+      frameId = requestAnimationFrame(loop);
+    };
+    frameId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frameId);
+  }, [hasMoving]);
+
+  const currentNow = rafNow || now || state.lastTickAt || Date.now();
   const speed = Math.max(0.25, state.sim?.speed || 1);
   const viewBox = VIEWBOX_PRESETS[zoneFilter] || VIEWBOX_PRESETS.all;
 
@@ -150,27 +202,37 @@ export default function BasementMap({
           <div>
             <h2 className="vp-card-title" style={{ fontSize: 19 }}>Velora Residence Parking — Basement B1</h2>
             <p className="vp-card-sub">
-              Klik slot untuk melihat radar sensor ultrasonik (cm), kamera, atau melakukan reservasi &amp; kunci palang.
+              Klik slot untuk melihat spesifikasi kendaraan, radar sensor ultrasonik (cm), atau simulasi keluar-masuk mobil.
             </p>
           </div>
-          <div className="vp-seg" role="tablist" aria-label="Pilih zona parkir">
-            <button className={zoneFilter === 'A' ? 'active' : ''} onClick={() => onZoneChange('A')}>
-              Zone A (Cars)
+          <div className="vp-row wrap" style={{ gap: 8 }}>
+            <button
+              type="button"
+              className={`vp-btn sm ${iso3d ? 'gold' : ''}`}
+              onClick={() => setIso3d((v) => !v)}
+              title="Ubah sudut pandang kamera 2D datar ke 2.5D Isometrik (GPU CSS Transform)"
+            >
+              🧊 {iso3d ? '2.5D Isometric: ON' : 'Mode 3D Tilt'}
             </button>
-            <button className={zoneFilter === 'B' ? 'active' : ''} onClick={() => onZoneChange('B')}>
-              Zone B (Visitor &amp; EV)
-            </button>
-            <button className={zoneFilter === 'C' ? 'active' : ''} onClick={() => onZoneChange('C')}>
-              Zone C (Motorcycle Pod)
-            </button>
-            <button className={zoneFilter === 'all' ? 'active' : ''} onClick={() => onZoneChange('all')}>
-              All Basement
-            </button>
+            <div className="vp-seg" role="tablist" aria-label="Pilih zona parkir">
+              <button className={zoneFilter === 'A' ? 'active' : ''} onClick={() => onZoneChange('A')}>
+                Zone A (Cars)
+              </button>
+              <button className={zoneFilter === 'B' ? 'active' : ''} onClick={() => onZoneChange('B')}>
+                Zone B (Visitor &amp; EV)
+              </button>
+              <button className={zoneFilter === 'C' ? 'active' : ''} onClick={() => onZoneChange('C')}>
+                Zone C (Motorcycle Pod)
+              </button>
+              <button className={zoneFilter === 'all' ? 'active' : ''} onClick={() => onZoneChange('all')}>
+                All Basement
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      <div className="vp-map-wrap">
+      <div className={`vp-map-wrap ${iso3d ? 'iso-3d' : ''}`}>
         <svg className="vp-map" viewBox={viewBox} aria-label="Denah interaktif Basement B1 Velora Park">
           <defs>
             <linearGradient id="slotSelectedGreen" x1="0" y1="0" x2="0" y2="1">
@@ -185,6 +247,10 @@ export default function BasementMap({
               <stop offset="0" stopColor="#ef4444" stopOpacity="0.2" />
               <stop offset="1" stopColor="#ef4444" stopOpacity="0.58" />
             </linearGradient>
+            <linearGradient id="headlightBeam" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fef08a" stopOpacity="0.75" />
+              <stop offset="1" stopColor="#fef08a" stopOpacity="0" />
+            </linearGradient>
             <pattern id="wallHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="8" stroke="#94a3b8" strokeWidth="2" />
             </pattern>
@@ -193,18 +259,18 @@ export default function BasementMap({
           {/* Lantai dasar basement */}
           <rect x="12" y="12" width="1176" height="776" rx="22" fill="#eef1f5" stroke="#cbd5e1" strokeWidth="2" />
 
-          {/* Dinding struktural kiri + tekstur arsir (persis Mockup 1) */}
+          {/* Dinding struktural kiri + tekstur arsir */}
           <rect x="136" y="70" width="14" height="325" fill="url(#wallHatch)" stroke="#64748b" strokeWidth="1.5" />
           <rect x="136" y="430" width="14" height="325" fill="url(#wallHatch)" stroke="#64748b" strokeWidth="1.5" />
 
-          {/* Jalur sirkulasi kendaraan (asphalt terang) */}
+          {/* Jalur sirkulasi kendaraan */}
           <rect x="30" y="192" width="860" height="86" rx="10" fill="#e4e8ee" />
           <rect x="30" y="552" width="860" height="86" rx="10" fill="#e4e8ee" />
           <rect x="802" y="192" width="88" height="446" rx="10" fill="#e4e8ee" />
           <rect x="890" y="132" width="275" height="54" rx="8" fill="#e4e8ee" />
           <rect x="890" y="352" width="275" height="54" rx="8" fill="#e4e8ee" />
 
-          {/* Garis putus-putus tengah jalur & panah one-way loop */}
+          {/* Garis putus-putus tengah jalur */}
           <line x1="150" y1={AISLE.a1.y} x2="835" y2={AISLE.a1.y} stroke="#cbd5e1" strokeWidth="2" strokeDasharray="10 10" />
           <line x1={AISLE.v.x} y1="240" x2={AISLE.v.x} y2="590" stroke="#cbd5e1" strokeWidth="2" strokeDasharray="10 10" />
           <line x1="150" y1={AISLE.a2.y} x2="835" y2={AISLE.a2.y} stroke="#cbd5e1" strokeWidth="2" strokeDasharray="10 10" />
@@ -241,7 +307,6 @@ export default function BasementMap({
               Ramp Masuk B1
             </text>
             <path d="M90 60 L90 155 M82 145 L90 156 L98 145" stroke="#10b981" strokeWidth="3" fill="none" strokeLinecap="round" />
-            {/* Palang Gate A */}
             <circle cx="44" cy={ENTRY.gateY} r="6" fill="#0f172a" />
             <line
               x1="44"
@@ -300,7 +365,7 @@ export default function BasementMap({
             </text>
           </g>
 
-          {/* Info Panel Kanan Bawah (di bawah Motorcycle Pod) */}
+          {/* Info Panel Kanan Bawah */}
           <g transform="translate(915, 515)">
             <rect x="0" y="0" width="250" height="245" rx="16" fill="#fff" stroke="#e2e8f0" />
             <text x="18" y="28" fontSize="12" fontWeight="800" fill="#0f172a">
@@ -334,15 +399,14 @@ export default function BasementMap({
             const meta = SLOT_STATUS_META[v.status] || SLOT_STATUS_META.EMPTY;
             const toneColor = TONE_COLOR[meta.tone] || '#10b981';
 
-            // Warna latar slot
             let fill = '#f8fafc';
-            if (v.status === 'TOO_CLOSE') fill = 'url(#slotAlertRed)';
+            if (v.intrusion) fill = '#fde4e4';
+            else if (v.status === 'TOO_CLOSE') fill = 'url(#slotAlertRed)';
             else if (isSelected && !v.occupied) fill = 'url(#slotSelectedGreen)';
             else if (isSelected && v.occupied) fill = 'url(#slotSelectedGold)';
             else if (v.booking) fill = '#fef9c3';
             else if (v.status === 'FAULT') fill = '#e2e8f0';
 
-            // Hitung posisi mobil/motor aktual berdasarkan jarak sensor (cm) dari dinding belakang!
             const cmPerPx = CM_PER_PX[geo.kind];
             const clampedCm = Math.max(8, Math.min(geo.kind === 'car' ? 190 : 140, v.distance));
             const gapPx = clampedCm / cmPerPx;
@@ -364,7 +428,6 @@ export default function BasementMap({
                 onMouseEnter={() => setHoverSlot(v)}
                 onMouseLeave={() => setHoverSlot(null)}
               >
-                {/* Kotak dasar slot */}
                 <rect
                   className="slot"
                   x={geo.x}
@@ -376,7 +439,6 @@ export default function BasementMap({
                   strokeWidth={isSelected ? 2.4 : 1.1}
                 />
 
-                {/* Garis dinding belakang tebal */}
                 <line
                   x1={geo.x}
                   y1={geo.back.y}
@@ -386,7 +448,6 @@ export default function BasementMap({
                   strokeWidth="2.8"
                 />
 
-                {/* Badge atribut khusus (EV / VIP / Disabled) */}
                 {geo.special === 'ev' && (
                   <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="11" fontWeight="800" fill="#059669">
                     ⚡EV
@@ -403,7 +464,6 @@ export default function BasementMap({
                   </text>
                 )}
 
-                {/* Kode Slot (A01, A17, dll.) */}
                 <text
                   x={geo.cx}
                   y={v.occupied ? (geo.facing === 'down' ? geo.y + geo.h - 10 : geo.y + 18) : geo.cy + 5}
@@ -415,7 +475,6 @@ export default function BasementMap({
                   {geo.id}
                 </text>
 
-                {/* Titik Sensor Ultrasonik di dinding belakang + gelombang sonar */}
                 <circle cx={geo.cx} cy={sensorY} r={geo.kind === 'car' ? 3.8 : 2.4} fill={toneColor} stroke="#fff" strokeWidth="1" />
                 {(isSelected || v.status === 'TOO_CLOSE') && (
                   <>
@@ -428,7 +487,6 @@ export default function BasementMap({
                       strokeWidth="1.6"
                       className="sonar"
                     />
-                    {/* Garis ukur jarak dari dinding ke bumper */}
                     {showParkedVehicle && (
                       <line
                         x1={geo.cx}
@@ -443,23 +501,19 @@ export default function BasementMap({
                   </>
                 )}
 
-                {/* Palang Smart Bollard di mulut slot */}
                 {geo.hasBollard && v.bollard === 'up' && !v.occupied && (
-                  <g>
-                    <rect
-                      x={geo.cx - 14}
-                      y={bollardY - 3}
-                      width="28"
-                      height="6"
-                      rx="3"
-                      fill="#c9a227"
-                      stroke="#78350f"
-                      strokeWidth="1"
-                    />
-                  </g>
+                  <rect
+                    x={geo.cx - 14}
+                    y={bollardY - 3}
+                    width="28"
+                    height="6"
+                    rx="3"
+                    fill="#c9a227"
+                    stroke="#78350f"
+                    strokeWidth="1"
+                  />
                 )}
 
-                {/* Ilustrasi Kendaraan Top-Down (Mobil / Motor) */}
                 {showParkedVehicle &&
                   (geo.kind === 'car' ? (
                     <TopDownCar
@@ -480,19 +534,32 @@ export default function BasementMap({
                     />
                   ))}
 
-                {/* Pill Jarak Sensor (42cm) di bibir slot — persis Mockup 1 */}
-                {geo.kind === 'car' && (isSelected || v.status === 'TOO_CLOSE' || v.status === 'PARTIAL') && (
+                {geo.kind === 'car' && (isSelected || v.status === 'TOO_CLOSE' || v.status === 'PARTIAL' || v.intrusion || (geo.special === 'ev' && v.session?.evCharging)) && (
                   <g transform={`translate(${geo.cx}, ${geo.facing === 'down' ? geo.y - 11 : geo.y + geo.h + 15})`}>
                     <rect
-                      x="-26"
+                      x="-29"
                       y="-11"
-                      width="52"
+                      width="58"
                       height="20"
                       rx="10"
-                      fill={v.status === 'TOO_CLOSE' ? '#e5484d' : '#0f172a'}
+                      fill={
+                        v.intrusion
+                          ? '#b91c1c'
+                          : v.status === 'TOO_CLOSE'
+                          ? '#e5484d'
+                          : geo.special === 'ev' && v.session?.evCharging
+                          ? '#047857'
+                          : '#0f172a'
+                      }
                     />
-                    <text x="0" y="3" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">
-                      {v.status === 'FAULT' ? 'ERR' : `${v.distance}cm`}
+                    <text x="0" y="3" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#fff">
+                      {v.intrusion
+                        ? '🚨 SALAH!'
+                        : geo.special === 'ev' && v.session?.evCharging
+                        ? `⚡${v.session.soc || 68}%`
+                        : v.status === 'FAULT'
+                        ? 'ERR'
+                        : `${v.distance}cm`}
                     </text>
                   </g>
                 )}
@@ -500,7 +567,7 @@ export default function BasementMap({
             );
           })}
 
-          {/* Tiang struktural basement (kuning-hitam) */}
+          {/* Tiang struktural basement */}
           {PILLARS.map(([px, py], i) => (
             <g key={i}>
               <rect x={px} y={py} width="14" height="14" rx="3" fill="#eab308" stroke="#0f172a" strokeWidth="1.5" />
@@ -508,7 +575,7 @@ export default function BasementMap({
             </g>
           ))}
 
-          {/* Rute Jalan Kaki dari Lift Lobby ke Kendaraan (Find My Vehicle) */}
+          {/* Rute Jalan Kaki dari Lift Lobby */}
           {walkPts && (
             <g>
               <path d={pathOf(walkPts)} fill="none" stroke="#10b981" strokeWidth="5" className="route-walk" />
@@ -530,58 +597,164 @@ export default function BasementMap({
             </g>
           )}
 
-          {/* Kendaraan yang sedang bergerak masuk (arriving) atau keluar (departing) */}
-          {state.sessions
-            .filter((s) => s.phase === 'arriving' || s.phase === 'departing')
-            .map((ses) => {
-              const slot = SLOT_MAP[ses.slotId];
-              if (!slot) return null;
-              const dur = (ses.phase === 'arriving' ? ARRIVE_MS : DEPART_MS) / speed;
-              const progress = Math.min(1, Math.max(0, (currentNow - ses.phaseAt) / dur));
-              const pts = ses.phase === 'arriving' ? arrivalPoints(slot) : departurePoints(slot);
-              const pos = pointAtProgress(pts, progress);
-              return (
-                <g key={ses.id}>
-                  <path
-                    d={pathOf(pts)}
-                    fill="none"
-                    stroke={ses.phase === 'arriving' ? '#c9a227' : '#3b82f6'}
-                    strokeWidth="3"
-                    className="route-drive"
-                    opacity="0.75"
-                  />
-                  <g transform={`translate(${pos.x}, ${pos.y}) rotate(${pos.angle - 90})`}>
-                    {ses.vehicleType === 'moto' ? (
-                      <TopDownMoto x={0} y={0} facing="down" color={ses.color || '#0f172a'} highlight />
-                    ) : (
-                      <TopDownCar x={0} y={0} facing="down" color={ses.color || '#c9a227'} highlight />
-                    )}
-                  </g>
+          {/* KENDARAAN BERGERAK 60FPS (MASUK / KELUAR) DENGAN FLOATING SPEC TAG */}
+          {movingSessions.map((ses) => {
+            const slot = SLOT_MAP[ses.slotId];
+            if (!slot) return null;
+            const dur = (ses.phase === 'arriving' ? ARRIVE_MS : DEPART_MS) / speed;
+            const progress = Math.min(1, Math.max(0, (currentNow - ses.phaseAt) / dur));
+            const pts = ses.phase === 'arriving' ? arrivalPoints(slot) : departurePoints(slot);
+            const pos = pointAtProgress(pts, progress);
+            // Saat segmen terakhir masuk ke slot, mobil melakukan manuver parkir mundur (moncong menghadap jalur)
+            const isReversingIntoSlot = ses.phase === 'arriving' && pos.segIndex === pos.segCount - 1;
+            const carAngle = isReversingIntoSlot ? pos.angle + 90 : pos.angle - 90;
+            const spec = getVehicleSpec(ses.model, ses.vehicleType);
+
+            return (
+              <g key={ses.id}>
+                <path
+                  d={pathOf(pts)}
+                  fill="none"
+                  stroke={ses.phase === 'arriving' ? '#c9a227' : '#3b82f6'}
+                  strokeWidth="3.5"
+                  className="route-drive"
+                  opacity="0.8"
+                />
+                <g transform={`translate(${pos.x}, ${pos.y}) rotate(${carAngle})`}>
+                  {ses.vehicleType === 'moto' ? (
+                    <TopDownMoto x={0} y={0} facing="down" color={ses.color || '#0f172a'} highlight moving />
+                  ) : (
+                    <TopDownCar x={0} y={0} facing="down" color={ses.color || '#c9a227'} highlight moving />
+                  )}
                 </g>
-              );
-            })}
+
+                {/* Floating Live Spec Bubble mengikuti mobil yang sedang berjalan */}
+                <g transform={`translate(${Math.min(1040, Math.max(150, pos.x))}, ${Math.max(38, pos.y - 54)})`}>
+                  <rect
+                    x="-115"
+                    y="-22"
+                    width="230"
+                    height="38"
+                    rx="10"
+                    fill="#0f172a"
+                    stroke={ses.phase === 'arriving' ? '#c9a227' : '#3b82f6'}
+                    strokeWidth="1.5"
+                  />
+                  <text x="0" y="-6" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#fff">
+                    {ses.phase === 'arriving'
+                      ? isReversingIntoSlot
+                        ? `⏪ Parkir Mundur ke ${ses.slotId}`
+                        : `🟢 Masuk → Slot ${ses.slotId}`
+                      : `🔵 Keluar dari ${ses.slotId} → Gate B`}{' '}
+                    • {ses.plate}
+                  </text>
+                  <text x="0" y="9" textAnchor="middle" fontSize="9.5" fill="#cbd5e1">
+                    {spec.model} ({spec.powertrain} • {spec.lengthCm}×{spec.widthCm} cm)
+                  </text>
+                </g>
+              </g>
+            );
+          })}
         </svg>
 
-        {/* Banner mengambang jika slot dipilih & butuh info cepat */}
+        {/* Tooltip detail saat kursor di atas slot */}
         {hoverSlot && !compact && (
-          <div style={{ position: 'absolute', left: 14, bottom: 12, background: 'rgba(15,23,42,0.88)', color: '#fff', padding: '7px 12px', borderRadius: 10, fontSize: 12 }}>
+          <div style={{ position: 'absolute', left: 14, bottom: 12, background: 'rgba(15,23,42,0.9)', color: '#fff', padding: '8px 14px', borderRadius: 12, fontSize: 12 }}>
             <b>Slot {hoverSlot.id}</b> • Sensor: <b>{hoverSlot.distance} cm</b> ({SLOT_STATUS_META[hoverSlot.status]?.label})
-            {hoverSlot.session ? ` • ${hoverSlot.session.plate} (${hoverSlot.session.model})` : ''}
+            {hoverSlot.session
+              ? ` • ${hoverSlot.session.plate} — ${hoverSlot.session.model} (${getVehicleSpec(hoverSlot.session.model, hoverSlot.kind).category})`
+              : ''}
             {hoverSlot.assigned ? ` • Dedicated: ${hoverSlot.assigned.name}` : ''}
           </div>
         )}
       </div>
 
       {!compact && (
-        <div className="vp-map-legend">
-          <span><i style={{ background: '#10b981' }} /> Kosong (&gt;180 cm)</span>
-          <span><i style={{ background: '#c9a227' }} /> Terisi Ideal (40–140 cm)</span>
-          <span><i style={{ background: '#f59e0b' }} /> Mepet / Belum Masuk Penuh</span>
-          <span><i style={{ background: '#e5484d' }} /> Terlalu Dekat Dinding (&lt;25 cm)</span>
-          <span><i style={{ background: '#fef9c3', borderColor: '#c9a227' }} /> Reservasi Aktif / Bollard Naik</span>
-          <span>⚡ EV Charger (B01–B04)</span>
-          <span>★ VIP Tamu (A19–A20)</span>
-        </div>
+        <>
+          {/* Simulasi Time-Lapse 24 Jam Apartemen (Slider Waktu 00:00 – 23:59) */}
+          <div className="vp-timelapse">
+            <div className="vp-between" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
+              <div className="vp-row" style={{ gap: 8 }}>
+                <span className="vp-bold vp-small">
+                  ⏳ Simulasi Time-Lapse 24 Jam Apartemen:
+                </span>
+                <span className="vp-chip occupied">
+                  Pukul {String(state.sim?.timelapseHour ?? new Date(currentNow).getHours()).padStart(2, '0')}:00 WIB
+                </span>
+                <span className="vp-tiny vp-muted">
+                  {(() => {
+                    const h = state.sim?.timelapseHour ?? new Date(currentNow).getHours();
+                    if (h >= 0 && h <= 5) return '🌙 Dini Hari — Penghuni Istirahat (~94% Penuh)';
+                    if (h >= 6 && h <= 9) return '🌅 Rush Pagi — Penghuni Berangkat Kerja';
+                    if (h >= 10 && h <= 15) return '☀️ Siang Lengang — Waktu Terbaik Tamu & Kurir (~42% Terisi)';
+                    if (h >= 16 && h <= 18) return '🌇 Sore Hari — Penghuni Mulai Pulang';
+                    return '🔥 Jam Puncak Malam — Penghuni di Rumah (~95% Penuh)';
+                  })()}
+                </span>
+              </div>
+              <div className="vp-row" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className={`vp-btn sm ${timelapsePlaying ? 'danger' : 'gold'}`}
+                  onClick={() => setTimelapsePlaying((p) => !p)}
+                >
+                  {timelapsePlaying ? '⏸ Pause Time-Lapse' : '▶️ Play 24h Time-Lapse'}
+                </button>
+                {[
+                  [2, '02:00 Malam'],
+                  [8, '08:00 Pagi'],
+                  [13, '13:00 Siang'],
+                  [19, '19:00 Puncak'],
+                ].map(([hr, lbl]) => (
+                  <button
+                    key={hr}
+                    type="button"
+                    className="vp-btn sm"
+                    style={{ padding: '4px 9px', fontSize: 11 }}
+                    onClick={() => {
+                      setTimelapsePlaying(false);
+                      setState((prev) => applyTimeLapseHour(prev, hr, currentNow));
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="23"
+              value={state.sim?.timelapseHour ?? new Date(currentNow).getHours()}
+              onChange={(e) => {
+                setTimelapsePlaying(false);
+                setState((prev) => applyTimeLapseHour(prev, Number(e.target.value), currentNow));
+              }}
+              className="vp-range"
+              style={{
+                '--pct': `${((state.sim?.timelapseHour ?? new Date(currentNow).getHours()) / 23) * 100}%`,
+                '--fill': '#c9a227',
+              }}
+            />
+            <div className="vp-gauge-labels">
+              <span>00:00 (Malam Penuh)</span>
+              <span>06:00 (Berangkat)</span>
+              <span>12:00 (Siang Lengang)</span>
+              <span>18:00 (Pulang Kerja)</span>
+              <span>23:00 (Malam)</span>
+            </div>
+          </div>
+
+          <div className="vp-map-legend">
+            <span><i style={{ background: '#10b981' }} /> Kosong (&gt;180 cm)</span>
+            <span><i style={{ background: '#c9a227' }} /> Terisi Ideal (40–140 cm)</span>
+            <span><i style={{ background: '#f59e0b' }} /> Mepet / Belum Masuk Penuh</span>
+            <span><i style={{ background: '#e5484d' }} /> Terlalu Dekat (&lt;25 cm) / 🚨 Salah Slot</span>
+            <span><i style={{ background: '#fef9c3', borderColor: '#c9a227' }} /> Reservasi Aktif / Bollard Naik</span>
+            <span>⚡ EV Charger (B01–B04)</span>
+            <span>★ VIP Tamu (A19–A20)</span>
+          </div>
+        </>
       )}
     </div>
   );

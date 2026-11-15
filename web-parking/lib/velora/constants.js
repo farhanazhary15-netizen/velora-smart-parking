@@ -12,7 +12,15 @@ export const BRAND = {
 };
 
 export const STORAGE_KEY = 'velora_park_state_v1';
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 5;
+
+// Spesifikasi Stasiun Pengisian Daya Mobil Listrik (EV Charging Bay B01–B04)
+export const EV_STATIONS = {
+  B01: { id: 'B01', name: 'EV Charger #1 • DC Fast CCS2', powerKw: 50, ratePerKwh: 2466, idleFeePerMin: 1000 },
+  B02: { id: 'B02', name: 'EV Charger #2 • DC Fast CCS2', powerKw: 50, ratePerKwh: 2466, idleFeePerMin: 1000 },
+  B03: { id: 'B03', name: 'EV Charger #3 • AC Type-2', powerKw: 22, ratePerKwh: 1699, idleFeePerMin: 500 },
+  B04: { id: 'B04', name: 'EV Charger #4 • AC Type-2', powerKw: 22, ratePerKwh: 1699, idleFeePerMin: 500 },
+};
 
 // Sensor ultrasonik (mis. JSN-SR04T waterproof / HC-SR04) dipasang di DINDING
 // BELAKANG slot setinggi bumper, menghadap ke luar. Kendaraan parkir MUNDUR,
