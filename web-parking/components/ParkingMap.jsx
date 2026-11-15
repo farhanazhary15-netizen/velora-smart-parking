@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useContext } from 'react';
 import { MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css';
+import { ParkingContext } from '../context/ParkingContext';
 
 // ===================================================================
 // Fix Leaflet default icon path yang sering broken di Next.js/Webpack
@@ -25,10 +26,10 @@ const gateInIcon = L.divIcon({
     border-radius:8px; font-size:12px; font-weight:700;
     white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,0.4);
     border:2px solid #15803d;">
-    ▶ GATE IN
+    ▶ GATE IN (ENTRY)
   </div>`,
   className: '',
-  iconAnchor: [45, 16],
+  iconAnchor: [55, 16],
 });
 
 const gateCloseIcon = L.divIcon({
@@ -37,7 +38,7 @@ const gateCloseIcon = L.divIcon({
     border-radius:8px; font-size:12px; font-weight:700;
     white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,0.4);
     border:2px solid #b91c1c;">
-    ✖ GATE CLOSE
+    ◀ GATE OUT (EXIT)
   </div>`,
   className: '',
   iconAnchor: [55, 16],
@@ -50,7 +51,6 @@ function GeomanControls() {
   const map = useMap();
 
   useEffect(() => {
-    // Dinamis import Geoman agar tidak error SSR
     import('@geoman-io/leaflet-geoman-free').then(() => {
       if (!map.pm) return;
 
@@ -69,7 +69,6 @@ function GeomanControls() {
         removalMode: true,    // Hapus objek
       });
 
-      // Atur warna default setiap shape yang digambar
       map.pm.setGlobalOptions({
         pathOptions: {
           color: '#ef4444',
@@ -79,7 +78,6 @@ function GeomanControls() {
         },
       });
 
-      // Ubah warna Polyline menjadi hijau secara otomatis saat selesai digambar
       map.on('pm:create', (e) => {
         if (e.shape === 'Line') {
           e.layer.setStyle({ color: '#22c55e', weight: 4, dashArray: '8 6' });
@@ -90,7 +88,6 @@ function GeomanControls() {
     });
 
     return () => {
-      // Cleanup: hapus controls saat komponen unmount
       if (map.pm) map.pm.removeControls();
       map.off('pm:create');
     };
@@ -100,13 +97,12 @@ function GeomanControls() {
 }
 
 // ===================================================================
-// Sub-komponen: Overlay Zona Parkir FEB default (contoh awal)
+// Sub-komponen: Overlay Zona Parkir Default & Jalur Sirkulasi
 // ===================================================================
-function DefaultFebZone() {
+function DefaultParkingZone() {
   const map = useMap();
 
   useEffect(() => {
-    // Jalur Sirkulasi Kendaraan sesuai data GeoJSON dari user
     const route = L.polyline(
       [
         [-6.971999, 107.633346],
@@ -115,7 +111,7 @@ function DefaultFebZone() {
         [-6.971547, 107.631689]
       ],
       {
-        color: '#10b981', // Emerald green
+        color: '#10b981',
         weight: 4,
         dashArray: '8 6',
         opacity: 0.9,
@@ -134,45 +130,38 @@ function DefaultFebZone() {
 // KOMPONEN UTAMA: ParkingMap
 // ===================================================================
 export default function ParkingMap() {
-  // Koordinat FEB Telkom University
-  const FEB_CENTER = [-6.9716, 107.6313];
+  const { brand } = useContext(ParkingContext);
+  const CENTER_COORDS = [-6.9716, 107.6313];
   const GATE_IN_COORDS = [-6.971999, 107.633346];
   const GATE_CLOSE_COORDS = [-6.971547, 107.631689];
 
   return (
     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}>
       <MapContainer
-        center={FEB_CENTER}
+        center={CENTER_COORDS}
         zoom={17}
-        
         style={{ width: "100%", height: "100%" }}
       >
-        {/* ── Base Tile: OpenStreetMap gratis, tanpa API Key ── */}
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={22}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | Smart Parking Tel-U'
+          attribution={`&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | ${brand?.brandName || 'NexPark Enterprise'}`}
         />
 
-        {/* ── Marker 1: GATE IN — Gerbang Masuk FEB ── */}
         <Marker position={GATE_IN_COORDS} icon={gateInIcon}>
           <Tooltip permanent direction="top" offset={[0, -5]} className="gate-tooltip">
-            GATE IN
+            {brand?.gateAName || 'GATE A (ENTRY)'}
           </Tooltip>
         </Marker>
 
-        {/* ── Marker 2: GATE CLOSE — Gerbang Keluar / Tutup FEB ── */}
         <Marker position={GATE_CLOSE_COORDS} icon={gateCloseIcon}>
           <Tooltip permanent direction="top" offset={[0, -5]} className="gate-tooltip">
-            GATE CLOSE
+            {brand?.gateBName || 'GATE B (EXIT)'}
           </Tooltip>
         </Marker>
 
-        {/* ── Geoman Toolbar (Drawing Tools) ── */}
         <GeomanControls />
-
-        {/* ── Zona dan Rute FEB Default ── */}
-        <DefaultFebZone />
+        <DefaultParkingZone />
       </MapContainer>
     </div>
   );

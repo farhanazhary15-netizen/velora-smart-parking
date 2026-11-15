@@ -3,7 +3,7 @@ import React, { useContext } from 'react';
 import { ParkingContext } from '../context/ParkingContext';
 
 export default function LiveStats() {
-  const { data, occ } = useContext(ParkingContext);
+  const { data, occ, brand, brandMode } = useContext(ParkingContext);
   const occupied = occ();
   const capacity = data.capacity || 500;
   const available = Math.max(0, capacity - occupied);
@@ -24,14 +24,14 @@ export default function LiveStats() {
           <div className="feature-icon">🔒</div>
           <div>
             <b>Aman &amp; Terpercaya</b>
-            <span>Validasi KTM dan kendaraan terintegrasi.</span>
+            <span>{brand.featureSecurityDesc}</span>
           </div>
         </div>
         <div className="feature">
           <div className="feature-icon">⚡</div>
           <div>
             <b>Terintegrasi</b>
-            <span>Dapat diakses dari mana saja.</span>
+            <span>Dapat diakses &amp; dipantau dari mana saja.</span>
           </div>
         </div>
       </section>
@@ -41,16 +41,25 @@ export default function LiveStats() {
         <div className="section-head reveal show">
           <div className="kicker">01 / Real-Time Parking</div>
           <h2 className="reveal show">Kondisi parkir saat ini.</h2>
-          <p>
-            Pantau kapasitas parkir secara real-time untuk membantu mahasiswa
-            menemukan slot yang tersedia.
-          </p>
+          <p>{brand.realtimeDesc}</p>
         </div>
         <div className="parking-grid reveal show">
-          <div className="parking-photo">
+          <div
+            className="parking-photo"
+            style={
+              brandMode === 'commercial'
+                ? {
+                    backgroundImage:
+                      "linear-gradient(180deg, rgba(6,10,18,0.2), rgba(6,10,18,0.88)), url('/assets/hero-commercial.svg')",
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+                : undefined
+            }
+          >
             <div className="photo-caption">
-              <b>Telkom University</b>
-              <p>Bandung — Smart Campus Parking</p>
+              <b>{brand.photoCaptionTitle}</b>
+              <p>{brand.photoCaptionSub}</p>
             </div>
           </div>
           <div className="stats">

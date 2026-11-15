@@ -3,14 +3,14 @@ import React, { useContext } from 'react';
 import { ParkingContext } from '../context/ParkingContext';
 
 export default function LiveTicker() {
-  const { data, occ } = useContext(ParkingContext);
+  const { data, occ, brand } = useContext(ParkingContext);
   
   const occupied = occ();
   const capacity = data.capacity || 500;
   const available = Math.max(0, capacity - occupied);
   const statusText = occupied >= capacity 
-    ? '🚨 PARKIR PENUH - Harap cari alternatif parkir lain.'
-    : `🟢 Sistem Parkir Aktif. ${available} slot tersedia di FEB. Standby menerima akses...`;
+    ? '🚨 PARKIR PENUH - Harap arahkan kendaraan ke zona parkir cadangan.'
+    : `${brand.tickerActivePrefix} ${available} ${brand.tickerZoneSuffix}`;
 
   return (
     <div className="live-ticker">

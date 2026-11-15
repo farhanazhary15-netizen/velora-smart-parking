@@ -31,7 +31,11 @@ function MainLayout() {
           />
           <HeroSection openAdminLogin={() => setShowAdminLogin(true)} />
           <LiveStats />
-          <CampusNavigation />
+          <CampusNavigation 
+            openModal={setActiveModal}
+            openAdminLogin={() => setShowAdminLogin(true)}
+            toggleLightMode={toggleLightMode}
+          />
           <HowItWorks />
         </>
       )}

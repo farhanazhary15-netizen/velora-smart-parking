@@ -6,6 +6,9 @@
 /* ── Tailwind CSS (jangan dihapus) ── */
 @import "tailwindcss";
 
+/* ── Responsive Breakpoints (modular) ── */
+@import "./responsive.css";
+
 /* ── Fix: Map container harus punya height eksplisit ── */
 .leaflet-container {
   width: 100%;
@@ -3091,4 +3094,20 @@ html {
 .lang-switch:hover {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Optical QR Laser Scanning Beam Animation */
+@keyframes scanBeam {
+  0% {
+    top: 5%;
+    opacity: 0.8;
+  }
+  50% {
+    top: 92%;
+    opacity: 1;
+  }
+  100% {
+    top: 5%;
+    opacity: 0.8;
+  }
 }

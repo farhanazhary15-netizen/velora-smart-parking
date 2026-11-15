@@ -1,0 +1,66 @@
+// ============================================================================
+// VELORA PARK — Konstanta bisnis & teknis
+// Semua angka di sini adalah ASUMSI DEMO. Sesuaikan dengan survei lapangan
+// (harga sensor, tarif parkir gedung, harga langganan penghuni) sebelum pitching.
+// ============================================================================
+
+export const BRAND = {
+  name: 'Velora Park',
+  short: 'VELORA PARK',
+  tagline: 'Smart Ultrasonic Parking for Modern Residences',
+  site: 'Velora Residence — Basement B1',
+};
+
+export const STORAGE_KEY = 'velora_park_state_v1';
+export const STATE_VERSION = 3;
+
+// Sensor ultrasonik (mis. JSN-SR04T waterproof / HC-SR04) dipasang di DINDING
+// BELAKANG slot setinggi bumper, menghadap ke luar. Kendaraan parkir MUNDUR,
+// sehingga sensor membaca jarak ke bumper belakang.
+// Rentang efektif sensor ±2–400 cm. Di luar itu = tidak ada echo / sensor error.
+export const SENSOR_RANGE = { min: 2, max: 400 };
+
+// Ambang batas per jenis slot (cm)
+export const THRESHOLDS = {
+  car: { tooClose: 25, caution: 40, ideal: 140, partial: 180 },
+  moto: { tooClose: 10, caution: 20, ideal: 100, partial: 150 },
+};
+
+// Debounce: status baru dikonfirmasi setelah pembacaan stabil selama X ms
+// (di perangkat nyata: 3 pembacaan berturut-turut @500 ms). Mencegah status
+// berkedip ketika ada orang lewat di depan sensor.
+export const DEBOUNCE_MS = 1500;
+
+// Durasi animasi kendaraan (ms, pada kecepatan 1x)
+export const ARRIVE_MS = 4500;
+export const DEPART_MS = 4500;
+export const GATE_OPEN_MS = 3500;
+
+// Tarif tamu (visitor) — model progresif + tarif maksimal harian
+export const TARIFF = {
+  car: { first: 5000, next: 3000, dailyMax: 40000 },
+  moto: { first: 2000, next: 1000, dailyMax: 15000 },
+  graceMinutes: 10, // keluar < 10 menit = gratis (antar-jemput)
+  bookingFee: 5000, // biaya reservasi slot tamu
+  extendBlockHours: 1,
+};
+
+// Paket langganan penghuni (per bulan)
+export const PLANS = {
+  basic: { id: 'basic', name: 'Resident Basic', price: 250000, desc: '1 slot mobil bersama (pool) + 1 motor' },
+  premium: { id: 'premium', name: 'Resident Premium', price: 450000, desc: '1 slot mobil dedicated + Smart Bollard + 1 motor' },
+  ev: { id: 'ev', name: 'Resident EV+', price: 650000, desc: 'Slot dedicated + prioritas EV charging + bollard' },
+};
+
+// Lokasi kualitas udara basement (ppm CO). Acuan umum: >35 ppm perlu ventilasi,
+// >50 ppm berbahaya untuk paparan lama.
+export const CO_LEVEL = { warn: 35, danger: 50 };
+
+export const SLOT_STATUS_META = {
+  EMPTY: { label: 'Kosong', tone: 'free', desc: 'Tidak ada kendaraan terdeteksi' },
+  PARTIAL: { label: 'Belum Masuk Penuh', tone: 'warn', desc: 'Kendaraan menonjol ke jalur — majukan/mundurkan lagi' },
+  OCCUPIED: { label: 'Terisi • Posisi Ideal', tone: 'occupied', desc: 'Kendaraan terparkir dengan jarak aman' },
+  CAUTION: { label: 'Mepet Dinding', tone: 'warn', desc: 'Jarak bumper ke dinding mulai dekat' },
+  TOO_CLOSE: { label: 'Terlalu Dekat!', tone: 'danger', desc: 'Risiko benturan dinding/tiang' },
+  FAULT: { label: 'Sensor Error', tone: 'fault', desc: 'Tidak ada echo / di luar jangkauan — cek kabel & sensor' },
+};

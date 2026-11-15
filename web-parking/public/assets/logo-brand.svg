@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" fill="none">
+  <defs>
+    <linearGradient id="nexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="50%" stop-color="#dc2626" />
+      <stop offset="100%" stop-color="#991b1b" />
+    </linearGradient>
+    <linearGradient id="accentGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#ef4444" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- Modern Hex/Rounded Shield Icon -->
+  <g filter="url(#softShadow)">
+    <rect x="6" y="8" width="72" height="72" rx="18" fill="url(#nexGrad)" />
+    <rect x="7" y="9" width="70" height="70" rx="17" stroke="rgba(255,255,255,0.22)" stroke-width="2" />
+    
+    <!-- Stylized 'P' + Smart Barrier / Mobility Lane -->
+    <path d="M26 60V28H45C52.1797 28 58 33.8203 58 41C58 48.1797 52.1797 54 45 54H35V60H26Z" fill="white" />
+    <path d="M35 36V46H44.5C47.5376 46 50 43.5376 50 41C50 38.4624 47.5376 36 44.5 36H35Z" fill="#b91c1c" />
+    
+    <!-- Sensor Signal Waves -->
+    <circle cx="58" cy="24" r="4" fill="#34d399" />
+    <path d="M51 20C54.5 16.5 61.5 16.5 65 20" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" />
+  </g>
+
+  <!-- Brand Wordmark -->
+  <text x="94" y="49" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="34" font-weight="900" letter-spacing="-0.03em" fill="#ffffff">
+    NEX<tspan fill="#ef4444">PARK</tspan>
+  </text>
+
+  <!-- Subtitle / Tagline -->
+  <text x="96" y="69" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.22em" fill="#94a3b8">
+    SMART MOBILITY SYSTEM
+  </text>
+</svg>
