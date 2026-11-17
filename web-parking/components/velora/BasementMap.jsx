@@ -18,8 +18,9 @@ import {
 import { ARRIVE_MS, DEPART_MS, SLOT_STATUS_META } from '../../lib/velora/constants';
 import { slotView } from '../../lib/velora/selectors';
 import { getVehicleSpec } from '../../lib/velora/specs';
-import { applyTimeLapseHour } from '../../lib/velora/engine';
-import { setState } from '../../lib/velora/store';
+import { applyTimeLapseHour, tapIn } from '../../lib/velora/engine';
+import { setState, run } from '../../lib/velora/store';
+import { notify } from './ui';
 
 // ============================================================================
 // BASEMENT MAP — Denah Interaktif 60fps Smooth Animation & Live Spec Overlay
@@ -78,48 +79,151 @@ function pointAtProgress(points, rawProgress) {
   return { x: last[0], y: last[1], angle: 0, segIndex: segs.length - 1, segCount: segs.length };
 }
 
-/** Ilustrasi Top-Down Mobil (SVG Vektor + Sorot Lampu Depan saat Jalan) */
-function TopDownCar({ x, y, facing = 'down', color = '#e7dcc0', highlight = false, alert = false, moving = false }) {
+/** Ilustrasi Top-Down Mobil (4 Variasi Bodi: SUV, Sport Sedan, Compact EV, Luxury MPV + Lampu Sein & LiDAR) */
+function TopDownCar({
+  x,
+  y,
+  facing = 'down',
+  color = '#e7dcc0',
+  model = '',
+  highlight = false,
+  alert = false,
+  moving = false,
+  reversing = false,
+  lidarMode = false,
+}) {
   const rot = facing === 'up' ? 180 : 0;
   const stroke = alert ? '#e5484d' : highlight ? '#c9a227' : '#334155';
+  const m = (model || '').toLowerCase();
+  const bodyType =
+    m.includes('air ev') || m.includes('brio') || m.includes('jazz')
+      ? 'compact'
+      : m.includes('alphard') || m.includes('zenix') || m.includes('xpander')
+      ? 'mpv'
+      : m.includes('320i') || m.includes('civic') || m.includes('model 3') || m.includes('vios')
+      ? 'sedan'
+      : 'suv';
+
+  const halfL = bodyType === 'compact' ? 32 : bodyType === 'mpv' ? 45 : 42;
+  const fullL = halfL * 2;
+  const halfW = bodyType === 'compact' ? 17.5 : bodyType === 'mpv' ? 21 : 20;
+  const fullW = halfW * 2;
+
   return (
     <g
       transform={`translate(${x}, ${y}) rotate(${rot})`}
-      style={!moving ? { transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
+      style={!moving ? { transition: 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
     >
+      {/* Ring LiDAR / Autonomous Perimeter (aktif saat mode Tesla LiDAR atau saat bergerak) */}
+      {(lidarMode || moving) && (
+        <ellipse
+          cx="0"
+          cy="0"
+          rx={halfW + 7}
+          ry={halfL + 7}
+          fill="none"
+          stroke={alert ? '#ef4444' : moving ? '#c9a227' : '#10b981'}
+          strokeWidth="1.4"
+          strokeDasharray="5 4"
+          opacity="0.75"
+        />
+      )}
+
       {/* Sorot lampu depan saat mobil sedang bergerak */}
       {moving && (
-        <g opacity="0.55">
-          <polygon points="-16,40 -28,85 -4,85" fill="url(#headlightBeam)" />
-          <polygon points="16,40 4,85 28,85" fill="url(#headlightBeam)" />
+        <g opacity="0.6">
+          <polygon points={`${-halfW + 4},${halfL - 2} ${-halfW - 10},${halfL + 44} -3,${halfL + 44}`} fill="url(#headlightBeam)" />
+          <polygon points={`${halfW - 4},${halfL - 2} 3,${halfL + 44} ${halfW + 10},${halfL + 44}`} fill="url(#headlightBeam)" />
         </g>
       )}
+
       {/* Bayangan */}
-      <rect x="-21" y="-42" width="42" height="84" rx="12" fill="rgba(15,23,42,0.16)" transform="translate(2, 3)" />
-      {/* Roda */}
-      <rect x="-23" y="-32" width="4" height="14" rx="2" fill="#0f172a" />
-      <rect x="19" y="-32" width="4" height="14" rx="2" fill="#0f172a" />
-      <rect x="-23" y="18" width="4" height="14" rx="2" fill="#0f172a" />
-      <rect x="19" y="18" width="4" height="14" rx="2" fill="#0f172a" />
-      {/* Bodi utama */}
-      <rect x="-20" y="-42" width="40" height="84" rx="11" fill={color} stroke={stroke} strokeWidth={highlight || alert ? 2.2 : 1.4} />
-      {/* Kap mesin & garis bodi */}
-      <path d="M-15 22 L-13 38 L13 38 L15 22" fill="none" stroke="rgba(15,23,42,0.22)" strokeWidth="1" />
+      <rect
+        x={-halfW - 1}
+        y={-halfL}
+        width={fullW + 2}
+        height={fullL}
+        rx={bodyType === 'mpv' ? 9 : 12}
+        fill="rgba(15,23,42,0.18)"
+        transform="translate(2.5, 3.5)"
+      />
+
+      {/* 4 Roda */}
+      <rect x={-halfW - 2.5} y={-halfL + 9} width="4" height="13" rx="2" fill="#0f172a" />
+      <rect x={halfW - 1.5} y={-halfL + 9} width="4" height="13" rx="2" fill="#0f172a" />
+      <rect x={-halfW - 2.5} y={halfL - 22} width="4" height="13" rx="2" fill="#0f172a" />
+      <rect x={halfW - 1.5} y={halfL - 22} width="4" height="13" rx="2" fill="#0f172a" />
+
+      {/* Bodi Utama */}
+      <rect
+        x={-halfW}
+        y={-halfL}
+        width={fullW}
+        height={fullL}
+        rx={bodyType === 'mpv' ? 8 : bodyType === 'compact' ? 10 : 12}
+        fill={color}
+        stroke={stroke}
+        strokeWidth={highlight || alert ? 2.2 : 1.4}
+      />
+
+      {/* Garis kap mesin */}
+      <path
+        d={`M${-halfW + 5} ${halfL - 20} L${-halfW + 7} ${halfL - 4} L${halfW - 7} ${halfL - 4} L${halfW - 5} ${halfL - 20}`}
+        fill="none"
+        stroke="rgba(15,23,42,0.22)"
+        strokeWidth="1"
+      />
+
       {/* Kaca depan */}
-      <path d="M-16 10 L16 10 L13 24 L-13 24 Z" fill="#1e293b" opacity="0.88" />
-      {/* Atap kabin */}
-      <rect x="-15" y="-16" width="30" height="25" rx="5" fill="rgba(255,255,255,0.45)" stroke="rgba(15,23,42,0.18)" strokeWidth="1" />
+      <path
+        d={`M${-halfW + 4} 8 L${halfW - 4} 8 L${halfW - 7} 22 L${-halfW + 7} 22 Z`}
+        fill="#1e293b"
+        opacity="0.9"
+      />
+
+      {/* Atap Kabin (Panoramic Glass untuk Sedan/EV vs Roof Rail untuk SUV/MPV) */}
+      <rect
+        x={-halfW + 5}
+        y={-halfL + 22}
+        width={fullW - 10}
+        height={halfL - 15}
+        rx="5"
+        fill={bodyType === 'sedan' ? '#1e293b' : 'rgba(255,255,255,0.48)'}
+        stroke="rgba(15,23,42,0.2)"
+        strokeWidth="1"
+      />
+      {(bodyType === 'suv' || bodyType === 'mpv') && (
+        <>
+          <line x1={-halfW + 7} y1={-halfL + 24} x2={-halfW + 7} y2="4" stroke="rgba(15,23,42,0.35)" strokeWidth="1.5" />
+          <line x1={halfW - 7} y1={-halfL + 24} x2={halfW - 7} y2="4" stroke="rgba(15,23,42,0.35)" strokeWidth="1.5" />
+        </>
+      )}
+
       {/* Kaca belakang */}
-      <path d="M-14 -28 L14 -28 L15 -17 L-15 -17 Z" fill="#1e293b" opacity="0.82" />
+      <path
+        d={`M${-halfW + 6} ${-halfL + 12} L${halfW - 6} ${-halfL + 12} L${halfW - 5} ${-halfL + 21} L${-halfW + 5} ${-halfL + 21} Z`}
+        fill="#1e293b"
+        opacity="0.84"
+      />
+
       {/* Lampu depan */}
-      <rect x="-16" y="39" width="7" height="2.5" rx="1" fill="#fef08a" />
-      <rect x="9" y="39" width="7" height="2.5" rx="1" fill="#fef08a" />
-      {/* Lampu rem belakang */}
-      <rect x="-16" y="-41.5" width="7" height="2.5" rx="1" fill="#ef4444" />
-      <rect x="9" y="-41.5" width="7" height="2.5" rx="1" fill="#ef4444" />
-      {/* Spion */}
-      <rect x="-24" y="12" width="4" height="6" rx="2" fill={color} stroke={stroke} strokeWidth="1" />
-      <rect x="20" y="12" width="4" height="6" rx="2" fill={color} stroke={stroke} strokeWidth="1" />
+      <rect x={-halfW + 4} y={halfL - 3} width="7" height="2.5" rx="1" fill="#fef08a" />
+      <rect x={halfW - 11} y={halfL - 3} width="7" height="2.5" rx="1" fill="#fef08a" />
+
+      {/* Lampu rem belakang & lampu mundur putih saat reversing */}
+      <rect x={-halfW + 4} y={-halfL + 0.5} width="8" height="2.8" rx="1" fill="#ef4444" />
+      <rect x={halfW - 12} y={-halfL + 0.5} width="8" height="2.8" rx="1" fill="#ef4444" />
+      {reversing && (
+        <>
+          <circle cx={-halfW + 3} cy={-halfL + 2} r="3.2" fill="#f59e0b" className="blink" />
+          <circle cx={halfW - 3} cy={-halfL + 2} r="3.2" fill="#f59e0b" className="blink" />
+          <rect x="-6" y={-halfL - 2} width="12" height="2.5" rx="1" fill="#ffffff" />
+        </>
+      )}
+
+      {/* Spion kiri & kanan */}
+      <rect x={-halfW - 3.5} y="10" width="3.5" height="6" rx="1.8" fill={color} stroke={stroke} strokeWidth="1" />
+      <rect x={halfW} y="10" width="3.5" height="6" rx="1.8" fill={color} stroke={stroke} strokeWidth="1" />
     </g>
   );
 }
@@ -155,8 +259,10 @@ export default function BasementMap({
 }) {
   const [hoverSlot, setHoverSlot] = useState(null);
   const [rafNow, setRafNow] = useState(null);
-  const [iso3d, setIso3d] = useState(false);
+  const [visualStyle, setVisualStyle] = useState('showroom'); // 'showroom' | 'lidar' | 'iso3d'
   const [timelapsePlaying, setTimelapsePlaying] = useState(false);
+  const iso3d = visualStyle === 'iso3d';
+  const lidarMode = visualStyle === 'lidar';
 
   const movingSessions = state.sessions.filter((s) => s.phase === 'arriving' || s.phase === 'departing');
   const hasMoving = movingSessions.length > 0;
@@ -208,12 +314,49 @@ export default function BasementMap({
           <div className="vp-row wrap" style={{ gap: 8 }}>
             <button
               type="button"
-              className={`vp-btn sm ${iso3d ? 'gold' : ''}`}
-              onClick={() => setIso3d((v) => !v)}
-              title="Ubah sudut pandang kamera 2D datar ke 2.5D Isometrik (GPU CSS Transform)"
+              className="vp-btn sm gold"
+              onClick={() => {
+                onZoneChange('all');
+                const models = ['Hyundai Ioniq 5', 'BMW 320i', 'Toyota Alphard', 'Wuling Air EV'];
+                const pickModel = models[Math.floor(Math.random() * models.length)];
+                const res = run(
+                  tapIn,
+                  `B ${1100 + Math.floor(Math.random() * 8800)} VLR`,
+                  currentNow,
+                  { vehicleType: 'car', model: pickModel }
+                );
+                notify(res);
+                if (res?.slotId && onSelectSlot) onSelectSlot(res.slotId);
+              }}
+              title="Jalankan animasi 60fps mobil masuk dari Gate A hingga manuver parkir mundur ke slot"
             >
-              🧊 {iso3d ? '2.5D Isometric: ON' : 'Mode 3D Tilt'}
+              🎬 Uji Animasi Parkir Mulus
             </button>
+
+            <div className="vp-seg" role="group" aria-label="Pilih gaya visual animasi">
+              <button
+                type="button"
+                className={visualStyle === 'showroom' ? 'active' : ''}
+                onClick={() => setVisualStyle('showroom')}
+              >
+                ✨ Showroom 2D
+              </button>
+              <button
+                type="button"
+                className={visualStyle === 'lidar' ? 'active' : ''}
+                onClick={() => setVisualStyle('lidar')}
+              >
+                📡 Tesla LiDAR
+              </button>
+              <button
+                type="button"
+                className={visualStyle === 'iso3d' ? 'active' : ''}
+                onClick={() => setVisualStyle('iso3d')}
+              >
+                🧊 2.5D Tilt
+              </button>
+            </div>
+
             <div className="vp-seg" role="tablist" aria-label="Pilih zona parkir">
               <button className={zoneFilter === 'A' ? 'active' : ''} onClick={() => onZoneChange('A')}>
                 Zone A (Cars)
@@ -476,7 +619,7 @@ export default function BasementMap({
                 </text>
 
                 <circle cx={geo.cx} cy={sensorY} r={geo.kind === 'car' ? 3.8 : 2.4} fill={toneColor} stroke="#fff" strokeWidth="1" />
-                {(isSelected || v.status === 'TOO_CLOSE') && (
+                {(isSelected || v.status === 'TOO_CLOSE' || (lidarMode && showParkedVehicle)) && (
                   <>
                     <circle
                       cx={geo.cx}
@@ -521,8 +664,10 @@ export default function BasementMap({
                       y={vehCenterY}
                       facing={geo.facing}
                       color={v.session?.color || '#e7dcc0'}
+                      model={v.session?.model || ''}
                       highlight={isSelected}
                       alert={v.status === 'TOO_CLOSE'}
+                      lidarMode={lidarMode}
                     />
                   ) : (
                     <TopDownMoto
@@ -624,7 +769,17 @@ export default function BasementMap({
                   {ses.vehicleType === 'moto' ? (
                     <TopDownMoto x={0} y={0} facing="down" color={ses.color || '#0f172a'} highlight moving />
                   ) : (
-                    <TopDownCar x={0} y={0} facing="down" color={ses.color || '#c9a227'} highlight moving />
+                    <TopDownCar
+                      x={0}
+                      y={0}
+                      facing="down"
+                      color={ses.color || '#c9a227'}
+                      model={ses.model || ''}
+                      highlight
+                      moving
+                      reversing={isReversingIntoSlot}
+                      lidarMode={lidarMode}
+                    />
                   )}
                 </g>
 
