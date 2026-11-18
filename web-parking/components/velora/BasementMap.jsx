@@ -47,20 +47,21 @@ function easeInOutCubic(x) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-/** Interpolasi posisi (x, y, sudut) sepanjang polyline dengan sudut belok halus */
+/** Interpolasi posisi (x, y, sudut) sepanjang polyline dengan sudut belok kurva halus & sudut roda depan */
 function pointAtProgress(points, rawProgress) {
-  if (!points || points.length === 0) return { x: 0, y: 0, angle: 0 };
+  if (!points || points.length === 0) return { x: 0, y: 0, angle: 0, steerAngle: 0 };
   const t = easeInOutCubic(rawProgress);
   if (points.length === 1 || t <= 0) {
     const dx = (points[1]?.[0] ?? points[0][0]) - points[0][0];
     const dy = (points[1]?.[1] ?? points[0][1]) - points[0][1];
-    return { x: points[0][0], y: points[0][1], angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+    return { x: points[0][0], y: points[0][1], angle: (Math.atan2(dy, dx) * 180) / Math.PI, steerAngle: 0, segIndex: 0, segCount: 1 };
   }
   const segs = [];
   let total = 0;
   for (let i = 1; i < points.length; i++) {
     const len = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-    segs.push({ a: points[i - 1], b: points[i], len });
+    const angle = (Math.atan2(points[i][1] - points[i - 1][1], points[i][0] - points[i - 1][0]) * 180) / Math.PI;
+    segs.push({ a: points[i - 1], b: points[i], len, angle });
     total += len;
   }
   let target = Math.min(1, Math.max(0, t)) * total;
@@ -70,16 +71,31 @@ function pointAtProgress(points, rawProgress) {
       const r = seg.len > 0 ? target / seg.len : 0;
       const x = seg.a[0] + (seg.b[0] - seg.a[0]) * r;
       const y = seg.a[1] + (seg.b[1] - seg.a[1]) * r;
-      const angle = (Math.atan2(seg.b[1] - seg.a[1], seg.b[0] - seg.a[0]) * 180) / Math.PI;
-      return { x, y, angle, segIndex: idx, segCount: segs.length };
+      let angle = seg.angle;
+      let steerAngle = 0;
+      // Haluskan transisi sudut bodi & belokkan roda depan saat mendekati tikungan
+      if (idx < segs.length - 1 && seg.len - target < 28) {
+        const nextAngle = segs[idx + 1].angle;
+        let diff = ((nextAngle - seg.angle + 540) % 360) - 180;
+        const blend = (1 - (seg.len - target) / 28) * 0.5;
+        angle = seg.angle + diff * blend;
+        steerAngle = Math.max(-24, Math.min(24, diff * 0.35));
+      } else if (idx > 0 && target < 28) {
+        const prevAngle = segs[idx - 1].angle;
+        let diff = ((seg.angle - prevAngle + 540) % 360) - 180;
+        const blend = (1 - target / 28) * 0.5;
+        angle = seg.angle - diff * blend;
+        steerAngle = Math.max(-24, Math.min(24, diff * 0.3));
+      }
+      return { x, y, angle, steerAngle, segIndex: idx, segCount: segs.length };
     }
     target -= seg.len;
   }
   const last = points[points.length - 1];
-  return { x: last[0], y: last[1], angle: 0, segIndex: segs.length - 1, segCount: segs.length };
+  return { x: last[0], y: last[1], angle: 0, steerAngle: 0, segIndex: segs.length - 1, segCount: segs.length };
 }
 
-/** Ilustrasi Top-Down Mobil (4 Variasi Bodi: SUV, Sport Sedan, Compact EV, Luxury MPV + Lampu Sein & LiDAR) */
+/** Ilustrasi Top-Down Mobil (4 Variasi Bodi: SUV, Sport Sedan, Compact EV, Luxury MPV + Roda Depan Belok, Lampu Sein & LiDAR) */
 function TopDownCar({
   x,
   y,
@@ -91,6 +107,7 @@ function TopDownCar({
   moving = false,
   reversing = false,
   lidarMode = false,
+  steerAngle = 0,
 }) {
   const rot = facing === 'up' ? 180 : 0;
   const stroke = alert ? '#e5484d' : highlight ? '#c9a227' : '#334155';
@@ -148,11 +165,27 @@ function TopDownCar({
         transform="translate(2.5, 3.5)"
       />
 
-      {/* 4 Roda */}
+      {/* 4 Roda (Roda depan dapat berbelok mengikuti sudut kemudi steerAngle!) */}
       <rect x={-halfW - 2.5} y={-halfL + 9} width="4" height="13" rx="2" fill="#0f172a" />
       <rect x={halfW - 1.5} y={-halfL + 9} width="4" height="13" rx="2" fill="#0f172a" />
-      <rect x={-halfW - 2.5} y={halfL - 22} width="4" height="13" rx="2" fill="#0f172a" />
-      <rect x={halfW - 1.5} y={halfL - 22} width="4" height="13" rx="2" fill="#0f172a" />
+      <rect
+        x={-halfW - 2.5}
+        y={halfL - 22}
+        width="4"
+        height="13"
+        rx="2"
+        fill="#0f172a"
+        transform={steerAngle ? `rotate(${steerAngle}, ${-halfW - 0.5}, ${halfL - 15.5})` : undefined}
+      />
+      <rect
+        x={halfW - 1.5}
+        y={halfL - 22}
+        width="4"
+        height="13"
+        rx="2"
+        fill="#0f172a"
+        transform={steerAngle ? `rotate(${steerAngle}, ${halfW + 0.5}, ${halfL - 15.5})` : undefined}
+      />
 
       {/* Bodi Utama */}
       <rect
@@ -440,27 +473,56 @@ export default function BasementMap({
             ZONE C — MOTORCYCLE SMART POD (C01–C40)
           </text>
 
-          {/* RAMP ENTRY (Gate A) */}
+          {/* RAMP ENTRY (Gate A) + Loop Detector + Laser ANPR + LED Matrix */}
           <g>
             <rect x={ENTRY.x} y={ENTRY.y} width={ENTRY.w} height={ENTRY.h} rx="12" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
-            <text x={ENTRY.x + 60} y={ENTRY.y + 26} textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">
-              GATE A • ENTRY
+            {/* Papan LED Matrix Gate A */}
+            <rect x={ENTRY.x + 8} y={ENTRY.y + 8} width={ENTRY.w - 16} height="22" rx="6" fill="#090e1a" />
+            <text x={ENTRY.x + 60} y={ENTRY.y + 22} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#22c55e">
+              {state.gate.a === 'open' ? `🟢 IN: ${state.gate.lastPlateA || 'VALID'}` : 'GATE A • READY'}
             </text>
-            <text x={ENTRY.x + 60} y={ENTRY.y + 42} textAnchor="middle" fontSize="10" fill="#64748b">
-              Ramp Masuk B1
+            <text x={ENTRY.x + 60} y={ENTRY.y + 44} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#475569">
+              ANPR &amp; Access Pass
             </text>
-            <path d="M90 60 L90 155 M82 145 L90 156 L98 145" stroke="#10b981" strokeWidth="3" fill="none" strokeLinecap="round" />
+            {/* Inductive Loop Detector Coil */}
+            <rect
+              x={ENTRY.x + 28}
+              y={ENTRY.y + 82}
+              width="64"
+              height="34"
+              rx="6"
+              fill={state.gate.a === 'open' ? 'rgba(16,185,129,0.18)' : 'none'}
+              stroke={state.gate.a === 'open' ? '#10b981' : '#94a3b8'}
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+            <text x={ENTRY.x + 60} y={ENTRY.y + 102} textAnchor="middle" fontSize="8" fontWeight="700" fill="#64748b">
+              LOOP SENSOR
+            </text>
+            {/* Sorot Laser Kamera ANPR saat Gate A Terbuka */}
+            {state.gate.a === 'open' && (
+              <polygon
+                points="138,142 58,92 122,92"
+                fill="rgba(16,185,129,0.28)"
+                stroke="#10b981"
+                strokeWidth="1"
+                strokeDasharray="3 2"
+              />
+            )}
+            <path d="M90 55 L90 155 M82 145 L90 156 L98 145" stroke="#10b981" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.6" />
+            {/* Palang Barrier Gate A dengan Spring Bounce */}
             <circle cx="44" cy={ENTRY.gateY} r="6" fill="#0f172a" />
             <line
+              className="vp-gate-arm"
               x1="44"
               y1={ENTRY.gateY}
               x2={state.gate.a === 'open' ? 54 : 136}
-              y2={state.gate.a === 'open' ? ENTRY.gateY - 42 : ENTRY.gateY}
+              y2={state.gate.a === 'open' ? ENTRY.gateY - 46 : ENTRY.gateY}
               stroke="#e5484d"
-              strokeWidth="5"
+              strokeWidth="5.5"
               strokeLinecap="round"
             />
-            <circle cx="136" cy={ENTRY.gateY - 12} r="4.5" fill={state.gate.a === 'open' ? '#10b981' : '#e5484d'} />
+            <circle cx="136" cy={ENTRY.gateY - 12} r="5" fill={state.gate.a === 'open' ? '#10b981' : '#e5484d'} />
           </g>
 
           {/* LIFT LOBBY */}
@@ -485,26 +547,47 @@ export default function BasementMap({
             </text>
           </g>
 
-          {/* RAMP EXIT (Gate B) */}
+          {/* RAMP EXIT (Gate B) + Loop Detector + Laser ANPR + LED Matrix */}
           <g>
             <rect x={EXIT.x} y={EXIT.y} width={EXIT.w} height={EXIT.h} rx="12" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
             <circle cx="44" cy={EXIT.gateY} r="6" fill="#0f172a" />
             <line
+              className="vp-gate-arm"
               x1="44"
               y1={EXIT.gateY}
               x2={state.gate.b === 'open' ? 54 : 136}
-              y2={state.gate.b === 'open' ? EXIT.gateY - 40 : EXIT.gateY}
+              y2={state.gate.b === 'open' ? EXIT.gateY - 44 : EXIT.gateY}
               stroke="#e5484d"
-              strokeWidth="5"
+              strokeWidth="5.5"
               strokeLinecap="round"
             />
-            <circle cx="136" cy={EXIT.gateY + 12} r="4.5" fill={state.gate.b === 'open' ? '#10b981' : '#e5484d'} />
-            <path d="M90 668 L90 735 M82 725 L90 736 L98 725" stroke="#c9a227" strokeWidth="3" fill="none" strokeLinecap="round" />
-            <text x={EXIT.x + 60} y={EXIT.y + 114} textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">
-              GATE B • EXIT
-            </text>
-            <text x={EXIT.x + 60} y={EXIT.y + 129} textAnchor="middle" fontSize="10" fill="#64748b">
-              POS &amp; ANPR Keluar
+            <circle cx="136" cy={EXIT.gateY + 12} r="5" fill={state.gate.b === 'open' ? '#10b981' : '#e5484d'} />
+            {/* Loop Detector Exit */}
+            <rect
+              x={EXIT.x + 28}
+              y={EXIT.y + 28}
+              width="64"
+              height="32"
+              rx="6"
+              fill={state.gate.b === 'open' ? 'rgba(201,162,39,0.22)' : 'none'}
+              stroke={state.gate.b === 'open' ? '#c9a227' : '#94a3b8'}
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+            {state.gate.b === 'open' && (
+              <polygon
+                points="138,660 58,690 122,690"
+                fill="rgba(16,185,129,0.28)"
+                stroke="#10b981"
+                strokeWidth="1"
+                strokeDasharray="3 2"
+              />
+            )}
+            <path d="M90 668 L90 735 M82 725 L90 736 L98 725" stroke="#c9a227" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.65" />
+            {/* Papan LED Matrix Gate B */}
+            <rect x={EXIT.x + 8} y={EXIT.y + 108} width={EXIT.w - 16} height="22" rx="6" fill="#090e1a" />
+            <text x={EXIT.x + 60} y={EXIT.y + 122} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#22c55e">
+              {state.gate.b === 'open' ? `🟢 OUT: ${state.gate.lastPlateB || 'LUNAS'}` : 'GATE B • QRIS EXIT'}
             </text>
           </g>
 
@@ -621,6 +704,7 @@ export default function BasementMap({
                 <circle cx={geo.cx} cy={sensorY} r={geo.kind === 'car' ? 3.8 : 2.4} fill={toneColor} stroke="#fff" strokeWidth="1" />
                 {(isSelected || v.status === 'TOO_CLOSE' || (lidarMode && showParkedVehicle)) && (
                   <>
+                    {/* Gelombang Berangkat dari Sensor Dinding */}
                     <circle
                       cx={geo.cx}
                       cy={sensorY}
@@ -631,30 +715,63 @@ export default function BasementMap({
                       className="sonar"
                     />
                     {showParkedVehicle && (
-                      <line
-                        x1={geo.cx}
-                        y1={geo.back.y}
-                        x2={geo.cx}
-                        y2={geo.facing === 'down' ? vehCenterY - halfLen : vehCenterY + halfLen}
-                        stroke={toneColor}
-                        strokeWidth="1.8"
-                        strokeDasharray="3 3"
-                      />
+                      <>
+                        {/* Garis Sinyal & Echo Bounce Pantulan dari Bumper Mobil */}
+                        <line
+                          x1={geo.cx}
+                          y1={geo.back.y}
+                          x2={geo.cx}
+                          y2={geo.facing === 'down' ? vehCenterY - halfLen : vehCenterY + halfLen}
+                          stroke={toneColor}
+                          strokeWidth="1.8"
+                          strokeDasharray="3 3"
+                        />
+                        <circle
+                          cx={geo.cx}
+                          cy={geo.facing === 'down' ? vehCenterY - halfLen : vehCenterY + halfLen}
+                          r={geo.kind === 'car' ? 8 : 5}
+                          fill="none"
+                          stroke={toneColor}
+                          strokeWidth="1.4"
+                          className="sonar"
+                        />
+                      </>
                     )}
                   </>
                 )}
 
-                {geo.hasBollard && v.bollard === 'up' && !v.occupied && (
-                  <rect
-                    x={geo.cx - 14}
-                    y={bollardY - 3}
-                    width="28"
-                    height="6"
-                    rx="3"
-                    fill="#c9a227"
-                    stroke="#78350f"
-                    strokeWidth="1"
+                {/* Aliran Energi Listrik EV Charging (Slot B01–B04) */}
+                {geo.special === 'ev' && showParkedVehicle && v.session?.evCharging && (
+                  <line
+                    x1={geo.x + 12}
+                    y1={geo.back.y}
+                    x2={geo.cx - 8}
+                    y2={vehCenterY}
+                    stroke="#10b981"
+                    strokeWidth="2.5"
+                    className="vp-ev-flow"
                   />
+                )}
+
+                {/* Palang Smart Bollard 3D Pop-Up */}
+                {geo.hasBollard && !v.occupied && (
+                  <g>
+                    <rect
+                      x={geo.cx - 15}
+                      y={bollardY - (v.bollard === 'up' ? 4 : 2)}
+                      width="30"
+                      height={v.bollard === 'up' ? 7 : 3.5}
+                      rx="3"
+                      fill={v.bollard === 'up' ? '#c9a227' : '#cbd5e1'}
+                      stroke={v.bollard === 'up' ? '#78350f' : '#94a3b8'}
+                      strokeWidth="1"
+                    />
+                    {v.bollard === 'up' && (
+                      <text x={geo.cx} y={bollardY - 7} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#78350f">
+                        🔒LOCK
+                      </text>
+                    )}
+                  </g>
                 )}
 
                 {showParkedVehicle &&
@@ -779,6 +896,7 @@ export default function BasementMap({
                       moving
                       reversing={isReversingIntoSlot}
                       lidarMode={lidarMode}
+                      steerAngle={pos.steerAngle || 0}
                     />
                   )}
                 </g>

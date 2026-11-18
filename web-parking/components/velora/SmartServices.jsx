@@ -564,6 +564,12 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
             }}
           >
             <div style={{ textAlign: 'center', borderBottom: '1px dashed var(--vp-line)', paddingBottom: 10, marginBottom: 10 }}>
+              <div style={{ display: 'inline-grid', placeItems: 'center', marginBottom: 4 }}>
+                <svg key={selected.id} className="vp-check-svg" width="44" height="44" viewBox="0 0 56 56">
+                  <circle cx="28" cy="28" r="24" fill="#d9f6eb" stroke="#10b981" strokeWidth="3" />
+                  <path d="M18 28.5 L25 35.5 L39 21.5" fill="none" stroke="#047857" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
               <div className="vp-bold" style={{ fontSize: 15, letterSpacing: '0.06em' }}>
                 VELORA PARK ENTERPRISE
               </div>
@@ -805,5 +811,142 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
         </button>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. MODAL KETENTUAN SISTEM & SIMULASI CLOSE-UP PINTU GATE A / GATE B
+// ---------------------------------------------------------------------------
+export function ParkingRulesAndGateModal({ open, onClose, state, now, onTriggerTapIn, onTriggerExit }) {
+  const gateAOpen = state?.gate?.a === 'open';
+  const gateBOpen = state?.gate?.b === 'open';
+
+  return (
+    <Modal open={open} onClose={onClose} width={760}>
+      <div className="vp-between" style={{ marginBottom: 12 }}>
+        <div>
+          <h3 className="vp-card-title" style={{ fontSize: 19 }}>
+            📋 Ketentuan Sistem &amp; Simulasi Visual Gerbang (Gate A &amp; Gate B)
+          </h3>
+          <p className="vp-card-sub">
+            Aturan operasional resmi apartemen serta simulasi <i>close-up</i> palang pintu, laser ANPR, &amp; layar LED Matrix.
+          </p>
+        </div>
+        <button className="vp-btn sm" onClick={onClose}>✕</button>
+      </div>
+
+      {/* Bagian Atas: Visual Close-Up Gate A (Masuk) & Gate B (Keluar) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, marginBottom: 16 }}>
+        {/* Gate A Visual Simulator */}
+        <div style={{ background: '#f8fafc', border: '1px solid var(--vp-line)', borderRadius: 16, padding: 14 }}>
+          <div className="vp-between" style={{ marginBottom: 8 }}>
+            <b style={{ fontSize: 14 }}>🚧 Gate A — Pintu Masuk (Ramp B1)</b>
+            <span className={`vp-chip ${gateAOpen ? 'free' : ''}`}>
+              {gateAOpen ? '🟢 OPEN (80°)' : '🔴 STANDBY'}
+            </span>
+          </div>
+          <div className="vp-led-bar" style={{ marginBottom: 10 }}>
+            <span className="dot" />
+            <span>
+              {gateAOpen
+                ? `WELCOME • ${state.gate.lastPlateA || 'B 1240 VLR'} → PROCEED TO SLOT`
+                : 'TAP ACCESS PASS / SCAN VISITOR QR • ANPR READY'}
+            </span>
+          </div>
+          <div className={`vp-barrier ${gateAOpen ? 'open' : ''}`} style={{ marginBottom: 10 }}>
+            <div className="post" />
+            <div className="light" />
+            <div className="arm" />
+            <div className="lbl">ANPR + RFID READER</div>
+          </div>
+          <button
+            type="button"
+            className="vp-btn sm gold block"
+            onClick={() => onTriggerTapIn && onTriggerTapIn()}
+          >
+            📲 Simulasikan Mobil Tap-In &amp; Buka Gate A
+          </button>
+        </div>
+
+        {/* Gate B Visual Simulator */}
+        <div style={{ background: '#f8fafc', border: '1px solid var(--vp-line)', borderRadius: 16, padding: 14 }}>
+          <div className="vp-between" style={{ marginBottom: 8 }}>
+            <b style={{ fontSize: 14 }}>🚧 Gate B — Pintu Keluar (Cashless POS)</b>
+            <span className={`vp-chip ${gateBOpen ? 'free' : ''}`}>
+              {gateBOpen ? '🟢 OPEN (80°)' : '🔴 STANDBY'}
+            </span>
+          </div>
+          <div className="vp-led-bar" style={{ marginBottom: 10 }}>
+            <span className="dot" />
+            <span>
+              {gateBOpen
+                ? `THANK YOU • ${state.gate.lastPlateB || 'LUNAS QRIS'} • SAFE DRIVE`
+                : 'SCAN QRIS / RESIDENT PASS FOR AUTOMATIC EXIT'}
+            </span>
+          </div>
+          <div className={`vp-barrier ${gateBOpen ? 'open' : ''}`} style={{ marginBottom: 10 }}>
+            <div className="post" />
+            <div className="light" />
+            <div className="arm" />
+            <div className="lbl">QRIS &amp; LOOP SENSOR</div>
+          </div>
+          <button
+            type="button"
+            className="vp-btn sm dark block"
+            onClick={() => onTriggerExit && onTriggerExit()}
+          >
+            🚗 Simulasikan Mobil Bayar QRIS &amp; Keluar Gate B
+          </button>
+        </div>
+      </div>
+
+      {/* Bagian Bawah: Tabel Ketentuan Resmi Sistem Parkir Apartemen */}
+      <div style={{ maxHeight: 310, overflowY: 'auto', border: '1px solid var(--vp-line)', borderRadius: 14, padding: 14, background: '#fff' }}>
+        <h4 style={{ fontSize: 14.5, fontWeight: 750, marginBottom: 10 }}>
+          📌 5 Ketentuan Utama Sistem Smart Parking Velora Residence
+        </h4>
+        <div className="vp-stack" style={{ gap: 10, fontSize: 12.5 }}>
+          <div>
+            <b>1. Ketentuan Pembagian Zona &amp; Hak Slot (80 Slot Basement B1):</b>
+            <div className="vp-muted">
+              • <b>Zone A (A01–A20):</b> Khusus Penghuni Dedicated (dilengkapi palang <i>Smart Bollard</i> otomatis) &amp; 2 slot Tamu VIP (A19–A20).<br />
+              • <b>Zone B (B01–B20):</b> Khusus Tamu Reguler, 4 stasiun <b>EV Fast Charging (B01–B04)</b>, &amp; 2 slot ramah Difabel (B11–B12).<br />
+              • <b>Zone C (C01–C40):</b> <i>Motorcycle Smart Pod</i> khusus kendaraan roda dua penghuni &amp; tamu/kurir.
+            </div>
+          </div>
+          <div>
+            <b>2. Ketentuan Sensor Ultrasonik Dinding Belakang (`cm`) &amp; Filter Debounce:</b>
+            <div className="vp-muted">
+              • Sensor JSN-SR04T dipasang setinggi `55 cm` di dinding belakang (kendaraan wajib parkir mundur).<br />
+              • <b>&gt;180 cm:</b> Kosong (`EMPTY`) | <b>140–180 cm:</b> Belum Masuk Penuh (`PARTIAL`) | <b>40–140 cm:</b> Posisi Ideal (`OCCUPIED`) | <b>25–40 cm:</b> Mepet (`CAUTION`) | <b>&lt;25 cm:</b> Bahaya Benturan (`TOO CLOSE` + Alarm Cepat 1380 Hz).<br />
+              • Setiap perubahan jarak wajib stabil selama <b>1,5 detik (Debounce 3 sampel)</b> agar pejalan kaki yang lewat tidak memicu status palsu.
+            </div>
+          </div>
+          <div>
+            <b>3. Ketentuan Tarif, Grace Period, &amp; Denda Idle EV Charging:</b>
+            <div className="vp-muted">
+              • <b>Penghuni Aktif:</b> Gratis (`Rp 0`) tanpa batas masuk/keluar selama masa langganan bulanan aktif.<br />
+              • <b>Grace Period Drop-Off:</b> Kunjungan singkat <b>≤ 10 menit gratis (`Rp 0`)</b> untuk pengantaran penumpang/paket.<br />
+              • <b>Tarif Progresif Tamu:</b> Mobil `Rp 5.000` jam pertama + `Rp 3.000`/jam berikutnya (Maks `Rp 40.000`/hari). Motor `Rp 2.000` + `Rp 1.000`/jam (Maks `Rp 15.000`/hari).<br />
+              • <b>EV Idle Overstay Fee:</b> Jika baterai mobil listrik di `B01–B04` sudah `100%` penuh lebih dari `15 menit` dan belum dipindahkan, dikenakan denda `Rp 1.000/menit` agar pengantre EV berikutnya dapat terlayani.
+            </div>
+          </div>
+          <div>
+            <b>4. Ketentuan Keamanan Fisik (Anti-Passback, Safety Interlock, &amp; Deteksi Salah Slot):</b>
+            <div className="vp-muted">
+              • <b>Anti-Passback:</b> 1 kartu akses tidak dapat di-tap masuk 2 kali berturut-turut sebelum kendaraan pertama tercatat keluar di Gate B.<br />
+              • <b>Bollard Safety Interlock:</b> Palang lantai menolak perintah naik (`LOCK`) selama sensor ultrasonik mendeteksi ada kendaraan di atas slot.<br />
+              • <b>Wrong-Slot Intrusion:</b> Jika tamu menyerobot slot Dedicated penghuni di Zone A, sistem membunyikan alarm merah dan sekuriti memindahkan kendaraan ke Zone B.
+            </div>
+          </div>
+          <div>
+            <b>5. Ketentuan Otorisasi Admin &amp; Perlindungan Data:</b>
+            <div className="vp-muted">
+              • Panel Admin dikunci dengan <b>PIN 6 Digit (`150406`)</b> berbasis <i>Salted Hash</i>, masa aktif sesi 15 menit, kunci otomatis 30 detik jika 5x salah PIN, sanitasi Anti-CSV Injection, dan validasi Checksum penyimpanan.
+            </div>
+          </div>
+        </div>
+      </div>
+    </Modal>
   );
 }

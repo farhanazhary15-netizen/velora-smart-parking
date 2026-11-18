@@ -8,6 +8,7 @@ import {
   EReceiptModal,
   NotificationCenterModal,
   CardAndValetBentoCard,
+  ParkingRulesAndGateModal,
 } from './SmartServices';
 import { SLOTS, SLOT_MAP, walkDirections } from '../../lib/velora/layout';
 import { SLOT_STATUS_META, TARIFF } from '../../lib/velora/constants';
@@ -53,6 +54,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
 
   // Form state untuk Booking Slot
@@ -153,6 +155,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         <nav className="vp-pillnav" aria-label="Menu Portal Penghuni">
           {[
             ['dashboard', 'Dashboard'],
+            ['rules', '📋 Ketentuan & Gate'],
             ['qrwa', '📲 QR Tamu WA'],
             ['receipts', '🧾 E-Receipt'],
             ['reservation', 'Reservation'],
@@ -167,6 +170,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   setZoneFilter('all');
                   setShowWalkRoute(true);
                 }
+                if (id === 'rules') setRulesModalOpen(true);
                 if (id === 'reservation') setBookingModalOpen(true);
                 if (id === 'qrwa') setQrModalOpen(true);
                 if (id === 'receipts') setReceiptModalOpen(true);
@@ -882,6 +886,32 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         onClose={() => setNotifModalOpen(false)}
         notifications={state.notifications || []}
         alerts={alertList}
+      />
+
+      {/* ==================== MODAL KETENTUAN & SIMULASI CLOSE-UP GATE A/B ==================== */}
+      <ParkingRulesAndGateModal
+        open={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+        state={state}
+        now={currentNow}
+        onTriggerTapIn={() => {
+          setZoneFilter('all');
+          notify(
+            run(tapIn, `B ${1100 + Math.floor(Math.random() * 8800)} VLR`, currentNow, {
+              vehicleType: 'car',
+              model: 'Hyundai Ioniq 5',
+            })
+          );
+        }}
+        onTriggerExit={() => {
+          const targetSes = mySession || state.sessions.find((s) => s.phase === 'parked');
+          if (targetSes) {
+            setZoneFilter('all');
+            notify(run(payAndExit, targetSes.id, 'QRIS', currentNow));
+          } else {
+            toast('Tidak ada kendaraan terparkir untuk dikeluarkan.', 'warn');
+          }
+        }}
       />
 
       {/* ==================== STICKY MOBILE BOTTOM DOCK (iOS & Android) ==================== */}
