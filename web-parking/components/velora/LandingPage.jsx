@@ -1,8 +1,9 @@
 'use client';
 import React, { useState, useMemo } from 'react';
 import { VeloraMark } from './ui';
+import { VeloraResidenceCard } from '../ui/3d-card';
 import BasementMap from './BasementMap';
-import { occupancy, slotView, rupiah } from '../../lib/velora/selectors';
+import { occupancy, rupiah } from '../../lib/velora/selectors';
 import { PLANS } from '../../lib/velora/constants';
 
 // ============================================================================
@@ -13,7 +14,12 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
   const currentNow = now || state.lastTickAt || Date.now();
   const [previewSlotId, setPreviewSlotId] = useState('A17');
   const occ = useMemo(() => occupancy(state), [state]);
-  const slotA17 = useMemo(() => slotView(state, 'A17', currentNow), [state, currentNow]);
+  const heroStatusTone =
+    occ.car.free === 0 && occ.moto.free === 0
+      ? 'full'
+      : occ.car.free <= 5
+        ? 'busy'
+        : 'optimal';
 
   return (
     <div className="vp-root vp-land">
@@ -65,7 +71,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
               Live Availability
             </span>
             <span>
-              Cars: <b>{occ.car.free} Available</b> &nbsp;|&nbsp; Motorcycles: <b>{occ.moto.free} Available</b>
+              Cars: <b className="tabular-nums">{occ.car.free} Available</b> &nbsp;|&nbsp; Motorcycles: <b className="tabular-nums">{occ.moto.free} Available</b>
             </span>
           </div>
 
@@ -100,67 +106,21 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
           </div>
         </div>
 
-        {/* Visual Kanan + 2 Glassmorphic Sensor Cards (Persis Mockup 3) */}
-        <div className="vp-hero-visual">
-          <img
-            src="/assets/bg-white-exterior.jpg"
-            alt="Velora Park Luxury Apartment Garage"
+        {/* Visual Kanan: 3D Residence Card (Opsi A — Hero Gedung Apartemen) */}
+        <div className="w-full min-w-0">
+          {/* Catatan: foto sementara memakai /assets/bg-white-exterior.jpg sebelum diganti foto apartemen final */}
+          <VeloraResidenceCard
+            title="Velora Residences — Basement B1"
+            subtitle="Pilot Telkom University • Radar Ultrasonik JSN-SR04T & Smart Bollard"
+            imageUrl="/assets/bg-white-exterior.jpg"
+            imageAlt="Velora Residences — Basement B1 Smart Parking"
+            liveBadgeText={`Tersedia: ${occ.car.free} Mobil • ${occ.moto.free} Motor`}
+            statusTone={heroStatusTone}
+            actionText="Buka Portal Penghuni"
+            onActionClick={() => onSwitchView && onSwitchView('resident')}
+            secondaryActionLabel="Portal Admin"
+            onSecondaryAction={() => onSwitchView && onSwitchView('admin')}
           />
-
-          {/* Floating Glass Card Kiri */}
-          <div className="vp-glass" style={{ left: 10, bottom: 28 }}>
-            <div className="vp-row" style={{ gap: 10, marginBottom: 8 }}>
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  background: 'linear-gradient(135deg, #d9f6eb, #10b981)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  color: '#fff',
-                  fontWeight: 800,
-                }}
-              >
-                ((•))
-              </div>
-              <div>
-                <div className="vp-tiny vp-muted">ULTRASONIC NODE</div>
-                <div className="vp-bold">JSN-SR04T Radar</div>
-              </div>
-            </div>
-            <div className="vp-small">
-              Slot <b>{slotA17.id}</b> · Distance: <b>{slotA17.distance} cm</b> ·{' '}
-              <span style={{ color: '#059669', fontWeight: 700 }}>Optimal</span>
-            </div>
-          </div>
-
-          {/* Floating Glass Card Kanan */}
-          <div className="vp-glass" style={{ right: 10, bottom: 18 }}>
-            <div className="vp-row" style={{ gap: 10, marginBottom: 8 }}>
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  background: 'linear-gradient(135deg, #f7eed3, #c9a227)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  color: '#fff',
-                  fontWeight: 800,
-                }}
-              >
-                🔒
-              </div>
-              <div>
-                <div className="vp-tiny vp-muted">SMART BOLLARD</div>
-                <div className="vp-bold">Dedicated &amp; VIP</div>
-              </div>
-            </div>
-            <div className="vp-small">
-              Remote Lock/Unlock · <b>Safety Interlock Active</b>
-            </div>
-          </div>
         </div>
       </section>
 

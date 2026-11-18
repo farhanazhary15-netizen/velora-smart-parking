@@ -1,6 +1,6 @@
 import { SLOTS, SLOT_MAP, ZONES } from './layout.js';
 import { isOccupiedStatus } from './sensor.js';
-import { PLANS, TARIFF, EV_STATIONS } from './constants.js';
+import { PLANS, TARIFF, EV_STATIONS, EV_IDLE_GRACE_MINUTES } from './constants.js';
 import { activeBookingForSlot, isSubscriptionActive, sessionBySlot } from './engine.js';
 
 // ============================================================================
@@ -117,7 +117,7 @@ export function evOverview(s) {
     const kwh = ses?.kwhDelivered ?? 0;
     const energyCost = Math.round(kwh * st.ratePerKwh);
     const idleMins = ses?.idleMinutes ?? 0;
-    const idleFee = idleMins > 15 ? (idleMins - 15) * st.idleFeePerMin : 0;
+    const idleFee = idleMins > EV_IDLE_GRACE_MINUTES ? (idleMins - EV_IDLE_GRACE_MINUTES) * st.idleFeePerMin : 0;
     const status = !occupied
       ? 'AVAILABLE'
       : soc >= 100
@@ -193,9 +193,75 @@ export function todayRevenue(s, now = Date.now()) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   const list = s.transactions.filter((t) => t.at >= start.getTime());
-  const by = { visitor: 0, extend: 0, booking: 0 };
+  const by = { visitor: 0, extend: 0, booking: 0, subscription: 0, ev: 0 };
   list.forEach((t) => (by[t.kind] = (by[t.kind] || 0) + t.amount));
   return { total: list.reduce((a, t) => a + t.amount, 0), count: list.length, by, list };
+}
+
+export function revenueBreakdown(s, now = Date.now()) {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const startMs = start.getTime();
+  const monthStart = new Date(start.getFullYear(), start.getMonth(), 1).getTime();
+
+  const txList = s?.transactions || [];
+  const todayList = txList.filter((t) => t.at >= startMs);
+  const monthList = txList.filter((t) => t.at >= monthStart);
+
+  const classify = (list) => {
+    const out = { subscription: 0, visitor: 0, booking: 0, ev: 0 };
+    list.forEach((t) => {
+      const amt = Math.max(0, Number(t.amount || 0));
+      if (t.kind === 'subscription') {
+        out.subscription += amt;
+      } else if (t.kind === 'booking') {
+        out.booking += amt;
+      } else if (t.kind === 'ev') {
+        out.ev += amt;
+      } else if (typeof t.evAmount === 'number' && t.evAmount > 0) {
+        const evPart = Math.min(amt, Math.max(0, t.evAmount));
+        out.ev += evPart;
+        out.visitor += Math.max(0, amt - evPart);
+      } else if (EV_STATIONS[t.slotId] && String(t.method || '').toUpperCase().includes('EV')) {
+        out.ev += amt;
+      } else {
+        out.visitor += amt;
+      }
+    });
+    out.total = out.subscription + out.visitor + out.booking + out.ev;
+    return out;
+  };
+
+  const today = classify(todayList);
+  const monthTx = classify(monthList);
+  const activeResidents = (s?.residents || []).filter((r) => isSubscriptionActive(r, now));
+  const activeResidentSubMrr = activeResidents.reduce((acc, r) => acc + (PLANS[r.plan]?.price || 0), 0);
+
+  const series = revenueSeries(s, now);
+  const currentSeries = series[series.length - 1] || { subs: activeResidentSubMrr, visitor: 0 };
+  const accruedEv = evOverview(s).stations.reduce((acc, st) => acc + (st.totalEvBill || 0), 0);
+
+  const monthly = {
+    subscription: currentSeries.subs + monthTx.subscription,
+    visitor: Math.max(0, currentSeries.visitor - today.booking - today.ev - today.subscription),
+    booking: monthTx.booking,
+    ev: monthTx.ev + accruedEv,
+  };
+  monthly.total = monthly.subscription + monthly.visitor + monthly.booking + monthly.ev;
+
+  return {
+    today,
+    monthly,
+    accruedEv,
+    activeResidentSubMrr,
+    activeResidentCount: activeResidents.length,
+    subscription: today.subscription,
+    visitor: today.visitor,
+    booking: today.booking,
+    ev: today.ev,
+    totalToday: today.total,
+    totalMonthly: monthly.total,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -221,23 +287,69 @@ export const ROI_DEFAULTS = {
   staffCost: 4800000,
 };
 
-export function computeRoi(i) {
-  const sensors = i.carSlots * i.sensorCostCar + i.motoSlots * i.sensorCostMoto;
-  const gateways = Math.ceil((i.carSlots + i.motoSlots) / i.gatewayPer) * i.gatewayCost;
-  const gates = i.gateLanes * i.gateLaneCost;
+export function computeRoi(i = ROI_DEFAULTS) {
+  const inp = { ...ROI_DEFAULTS, ...(i || {}) };
+  const sensors = inp.carSlots * inp.sensorCostCar + inp.motoSlots * inp.sensorCostMoto;
+  const gateways = Math.ceil((inp.carSlots + inp.motoSlots) / Math.max(1, inp.gatewayPer)) * inp.gatewayCost;
+  const gates = inp.gateLanes * inp.gateLaneCost;
   const hardware = sensors + gateways + gates;
-  const install = Math.round(hardware * (i.installPct / 100));
+  const install = Math.round(hardware * (inp.installPct / 100));
   const capex = hardware + install;
-  const opex = (i.carSlots + i.motoSlots) * i.saasPerSlot;
-  const visitorMonthly = i.visitorDailyCars * i.avgVisitorFee * 30;
-  const leakageRecovered = Math.round(visitorMonthly * (i.leakagePct / 100));
-  const premiumRevenue = (i.premiumSubsCount || 0) * (i.premiumSubDelta || 250000);
-  const staffSaving = i.staffSaved * i.staffCost;
+  const opex = (inp.carSlots + inp.motoSlots) * inp.saasPerSlot;
+  const visitorMonthly = inp.visitorDailyCars * inp.avgVisitorFee * 30;
+  const leakageRecovered = Math.round(visitorMonthly * (inp.leakagePct / 100));
+  const premiumRevenue = (inp.premiumSubsCount || 0) * (inp.premiumSubDelta || 250000);
+  const staffSaving = inp.staffSaved * inp.staffCost;
   const benefit = leakageRecovered + premiumRevenue + staffSaving;
   const net = benefit - opex;
   const payback = net > 0 ? capex / net : Infinity;
   const roi3y = capex > 0 ? ((net * 36 - capex) / capex) * 100 : 0;
   return { sensors, gateways, gates, hardware, install, capex, opex, visitorMonthly, leakageRecovered, premiumRevenue, staffSaving, benefit, net, payback, roi3y };
+}
+
+export function computeRoiTimeline(i = ROI_DEFAULTS, months = 36) {
+  const roi = computeRoi(i);
+  const totalMonths = Math.max(1, Math.min(120, Math.round(Number(months) || 36)));
+  const timeline = [];
+  let bepMonth = null;
+
+  for (let month = 0; month <= totalMonths; month++) {
+    const cumulativeCost = roi.capex + roi.opex * month;
+    const cumulativeBenefit = roi.benefit * month;
+    const netCashflow = cumulativeBenefit - cumulativeCost;
+    if (bepMonth === null && month > 0 && netCashflow >= 0) {
+      bepMonth = month;
+    }
+    timeline.push({
+      month,
+      cumulativeCost,
+      cumulativeBenefit,
+      netCashflow,
+    });
+  }
+
+  return {
+    timeline,
+    bepMonth,
+    paybackMonths: Number.isFinite(roi.payback) ? Number(roi.payback.toFixed(1)) : null,
+    breakdown: {
+      sensors: roi.sensors,
+      gateways: roi.gateways,
+      gates: roi.gates,
+      install: roi.install,
+      capex: roi.capex,
+      opex: roi.opex,
+    },
+    sensors: roi.sensors,
+    gateways: roi.gateways,
+    gates: roi.gates,
+    install: roi.install,
+    capex: roi.capex,
+    opex: roi.opex,
+    benefit: roi.benefit,
+    net: roi.net,
+    roi3y: roi.roi3y,
+  };
 }
 
 export { TARIFF, PLANS };

@@ -12,7 +12,8 @@ export const BRAND = {
 };
 
 export const STORAGE_KEY = 'velora_park_state_v1';
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
+export const EV_IDLE_GRACE_MINUTES = 15;
 
 // Spesifikasi Stasiun Pengisian Daya Mobil Listrik (EV Charging Bay B01–B04)
 export const EV_STATIONS = {

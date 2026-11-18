@@ -135,15 +135,22 @@ export function sanitizeCsvCell(value) {
 
 /**
  * Hitung checksum integritas state localStorage untuk mendeteksi manipulasi manual
- * pada tarif, transaksi, atau masa aktif langganan melalui Inspect Element.
+ * pada tarif, transaksi, kontrol gate, log event, atau masa aktif langganan melalui Inspect Element.
  */
 export function computeStateChecksum(state) {
   if (!state || !state.slots) return '0';
+  const g = state.gate || {};
   const summary = [
     state.version,
+    g.antiPassback !== false ? '1' : '0',
+    g.aMaintenance ? '1' : '0',
+    g.bMaintenance ? '1' : '0',
+    (state.events || []).length,
     (state.sessions || []).map((s) => `${s.plate}:${s.slotId}:${s.paid || 0}`).join('|'),
     (state.transactions || []).slice(0, 10).map((t) => `${t.plate}:${t.amount}`).join('|'),
-    (state.residents || []).map((r) => `${r.id}:${r.cardBlocked ? 1 : 0}`).join('|'),
+    (state.residents || [])
+      .map((r) => `${r.id}:${r.cardBlocked ? 1 : 0}:${r.plan || 'basic'}:${r.subscriptionUntil || 0}`)
+      .join('|'),
   ].join('::');
   return saltedHash(summary, 'VLR_STATE_INTEGRITY');
 }
@@ -157,6 +164,31 @@ export function sanitizeLoadedState(parsed) {
       slot.distance = Math.max(2, Math.min(400, Math.round(slot.distance)));
     }
   });
+  if (!parsed.gate || typeof parsed.gate !== 'object') {
+    parsed.gate = {
+      a: 'closed',
+      aAt: 0,
+      b: 'closed',
+      bAt: 0,
+      aMaintenance: false,
+      bMaintenance: false,
+      aMaintenanceReason: null,
+      bMaintenanceReason: null,
+      aManualHold: false,
+      bManualHold: false,
+      antiPassback: true,
+      lastPlateA: null,
+      lastPlateB: null,
+      lastEventA: null,
+      lastEventB: null,
+    };
+  } else {
+    if (parsed.gate.aMaintenance === undefined) parsed.gate.aMaintenance = false;
+    if (parsed.gate.bMaintenance === undefined) parsed.gate.bMaintenance = false;
+    if (parsed.gate.aManualHold === undefined) parsed.gate.aManualHold = false;
+    if (parsed.gate.bManualHold === undefined) parsed.gate.bManualHold = false;
+    if (parsed.gate.antiPassback === undefined) parsed.gate.antiPassback = true;
+  }
   if (!Array.isArray(parsed.sessions)) parsed.sessions = [];
   if (!Array.isArray(parsed.transactions)) parsed.transactions = [];
   if (!Array.isArray(parsed.bookings)) parsed.bookings = [];

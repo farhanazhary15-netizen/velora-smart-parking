@@ -1,6 +1,8 @@
 'use client';
 import React, { useState } from 'react';
+import { MessageCircle, Printer, ScanLine } from 'lucide-react';
 import { Modal, Plate, VeloraMark, notify, toast } from './ui';
+import { AnimatedTicket } from '../ui/ticket-confirmation-card';
 import {
   toggleBlockAccessCard,
   createGuestQrPass,
@@ -313,7 +315,7 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
   };
 
   return (
-    <Modal open={open} onClose={onClose} width={680}>
+    <Modal open={open} onClose={onClose} width={760}>
       <div className="vp-between" style={{ marginBottom: 12 }}>
         <div>
           <h3 className="vp-card-title" style={{ fontSize: 19 }}>
@@ -326,7 +328,7 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
         <button className="vp-btn sm" onClick={onClose}>✕</button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 16 }}>
         {/* Kolom Kiri: Form Buat QR Tamu */}
         <div>
           <div className="vp-field">
@@ -422,23 +424,30 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
           </div>
         </div>
 
-        {/* Kolom Kanan: Kartu Visual QR & Preview Bubble WhatsApp */}
+        {/* Kolom Kanan: Animated Guest Pass Ticket & Preview Bubble WhatsApp */}
         {activePass && (
-          <div
-            style={{
-              background: '#f8fafc',
-              borderRadius: 18,
-              padding: 14,
-              border: '1px solid var(--vp-line)',
-            }}
-          >
-            <div className="vp-between" style={{ marginBottom: 10 }}>
-              <div>
-                <div className="vp-tiny vp-muted">VELORA VISITOR QR PASS</div>
-                <div className="vp-bold" style={{ fontSize: 16 }}>{activePass.code}</div>
-              </div>
-              <QrMatrixSvg value={`${activePass.code}:${activePass.plate}:${activePass.slotId}`} size={86} />
-            </div>
+          <div className="flex flex-col gap-3 min-w-0">
+            <AnimatedTicket
+              mode="guest_pass"
+              ticketId={activePass.code}
+              plate={activePass.plate}
+              slotId={activePass.slotId}
+              guestName={activePass.guestName}
+              hostName={activePass.hostName}
+              validUntil={activePass.validUntil}
+              status={
+                currentNow > activePass.validUntil && activePass.status === 'ACTIVE'
+                  ? 'EXPIRED'
+                  : activePass.status
+              }
+              barcodeValue={`${activePass.code}-${activePass.plate}`}
+              qrSlot={
+                <QrMatrixSvg
+                  value={`${activePass.code}:${activePass.plate}:${activePass.slotId}`}
+                  size={84}
+                />
+              }
+            />
 
             {/* Simulasi Tampilan Chat WhatsApp (Hijau Lembut WA) */}
             <div
@@ -450,7 +459,6 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
                 fontSize: 11.5,
                 whiteSpace: 'pre-line',
                 boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
-                marginBottom: 12,
               }}
             >
               {buildWaMessage(activePass)}
@@ -458,14 +466,15 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
 
             <div className="vp-stack" style={{ gap: 8 }}>
               <button
-                className="vp-btn green block"
+                className="vp-btn green block inline-flex items-center justify-center gap-2"
                 onClick={() => openWhatsApp(activePass)}
               >
-                📲 Kirim Undangan QR ke WhatsApp ({activePass.guestPhone})
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Kirim Undangan QR ke WhatsApp ({activePass.guestPhone})</span>
               </button>
               {activePass.status === 'ACTIVE' && (
                 <button
-                  className="vp-btn dark block"
+                  className="vp-btn dark block inline-flex items-center justify-center gap-2"
                   onClick={() => {
                     const res = run(scanGuestQrPass, activePass.id, currentNow);
                     notify(res);
@@ -475,7 +484,8 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
                     }
                   }}
                 >
-                  🚗 Simulasikan Tamu Scan QR Ini di Gate A
+                  <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Simulasikan Tamu Scan QR Ini di Gate A</span>
                 </button>
               )}
             </div>
@@ -511,7 +521,7 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} width={680}>
+    <Modal open={open} onClose={onClose} width={760}>
       <div className="vp-between" style={{ marginBottom: 12 }}>
         <div>
           <h3 className="vp-card-title" style={{ fontSize: 19 }}>
@@ -524,7 +534,7 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
         <button className="vp-btn sm" onClick={onClose}>✕</button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
         {/* Daftar Riwayat Transaksi */}
         <div style={{ maxHeight: 370, overflowY: 'auto', display: 'grid', gap: 8, alignContent: 'start' }}>
           {transactions.map((t) => (
@@ -541,75 +551,56 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
             >
               <div className="vp-between">
                 <span className="vp-bold vp-small">{t.invoiceNo || 'INV-VLR-2026'}</span>
-                <b style={{ color: '#047857' }}>{rupiah(t.amount)}</b>
+                <b className="tabular-nums" style={{ color: '#047857' }}>{rupiah(t.amount)}</b>
               </div>
               <div className="vp-between vp-tiny vp-muted" style={{ marginTop: 4 }}>
                 <span>
                   <Plate>{t.plate}</Plate> • {t.method}
                 </span>
-                <span>{clockSec(t.at)}</span>
+                <span className="tabular-nums">{clockSec(t.at)}</span>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Kartu Struk E-Receipt Digital */}
+        {/* Kartu Struk E-Receipt Digital (AnimatedTicket Dual-Mode) */}
         {selected && (
-          <div
-            style={{
-              background: '#fff',
-              border: '2px dashed #cbd5e1',
-              borderRadius: 18,
-              padding: 18,
-            }}
-          >
-            <div style={{ textAlign: 'center', borderBottom: '1px dashed var(--vp-line)', paddingBottom: 10, marginBottom: 10 }}>
-              <div style={{ display: 'inline-grid', placeItems: 'center', marginBottom: 4 }}>
-                <svg key={selected.id} className="vp-check-svg" width="44" height="44" viewBox="0 0 56 56">
-                  <circle cx="28" cy="28" r="24" fill="#d9f6eb" stroke="#10b981" strokeWidth="3" />
-                  <path d="M18 28.5 L25 35.5 L39 21.5" fill="none" stroke="#047857" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <div className="vp-bold" style={{ fontSize: 15, letterSpacing: '0.06em' }}>
-                VELORA PARK ENTERPRISE
-              </div>
-              <div className="vp-tiny vp-muted">Velora Residence • Basement B1 Automated POS</div>
-              <div className="vp-chip free" style={{ marginTop: 6 }}>
-                ✓ PAID • {selected.method}
-              </div>
-            </div>
-
-            <div className="vp-kv" style={{ fontSize: 12.5 }}>
-              <span className="vp-muted">No. E-Receipt:</span>
-              <b>{selected.invoiceNo || selected.id}</b>
-            </div>
-            <div className="vp-kv" style={{ fontSize: 12.5 }}>
-              <span className="vp-muted">Tanggal &amp; Jam:</span>
-              <b>{new Date(selected.at).toLocaleString('id-ID')}</b>
-            </div>
-            <div className="vp-kv" style={{ fontSize: 12.5 }}>
-              <span className="vp-muted">Plat Nomor:</span>
-              <Plate>{selected.plate}</Plate>
-            </div>
-            <div className="vp-kv" style={{ fontSize: 12.5 }}>
-              <span className="vp-muted">Slot &amp; Layanan:</span>
-              <b>{selected.slotId || 'B1'} • {selected.durationText || selected.kind}</b>
-            </div>
-            <div className="vp-kv" style={{ fontSize: 14 }}>
-              <span className="vp-bold">Total Pembayaran:</span>
-              <b style={{ fontSize: 18, color: '#047857' }}>{rupiah(selected.amount)}</b>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'center', margin: '12px 0' }}>
-              <QrMatrixSvg value={`${selected.invoiceNo}:${selected.plate}:${selected.amount}`} size={92} />
-            </div>
+          <div className="flex flex-col gap-3 min-w-0">
+            <AnimatedTicket
+              mode="receipt"
+              ticketId={selected.invoiceNo || selected.id}
+              amount={selected.amount}
+              date={new Date(selected.at)}
+              plate={selected.plate}
+              slotId={selected.slotId || 'B1'}
+              durationText={selected.durationText || selected.kind}
+              paymentMethod={selected.method}
+              status="PAID"
+              barcodeValue={`${selected.invoiceNo || selected.id}-${selected.plate}`}
+              qrSlot={
+                <QrMatrixSvg
+                  value={`${selected.invoiceNo || selected.id}:${selected.plate}:${selected.amount}`}
+                  size={84}
+                />
+              }
+            />
 
             <div className="vp-row" style={{ gap: 8 }}>
-              <button className="vp-btn sm" style={{ flex: 1 }} onClick={() => window.print()}>
-                🖨️ Cetak / PDF
+              <button
+                className="vp-btn sm inline-flex items-center justify-center gap-1.5"
+                style={{ flex: 1 }}
+                onClick={() => window.print()}
+              >
+                <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Cetak / PDF</span>
               </button>
-              <button className="vp-btn sm green" style={{ flex: 1 }} onClick={() => shareReceiptWa(selected)}>
-                📲 Kirim ke WA
+              <button
+                className="vp-btn sm green inline-flex items-center justify-center gap-1.5"
+                style={{ flex: 1 }}
+                onClick={() => shareReceiptWa(selected)}
+              >
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Kirim ke WA</span>
               </button>
             </div>
           </div>

@@ -1,6 +1,16 @@
 import { SLOTS, SLOT_MAP } from './layout.js';
 import { classifyDistance, isOccupiedStatus, randomParkedDistance, emptyDistance } from './sensor.js';
-import { ARRIVE_MS, DEPART_MS, DEBOUNCE_MS, GATE_OPEN_MS, TARIFF, CO_LEVEL, EV_STATIONS } from './constants.js';
+import {
+  ARRIVE_MS,
+  DEPART_MS,
+  DEBOUNCE_MS,
+  GATE_OPEN_MS,
+  TARIFF,
+  CO_LEVEL,
+  EV_STATIONS,
+  EV_IDLE_GRACE_MINUTES,
+  PLANS,
+} from './constants.js';
 import { uid } from './seed.js';
 
 // ============================================================================
@@ -52,6 +62,66 @@ function makeInvoiceNo(now) {
 
 function speedOf(s) {
   return Math.max(0.25, s.sim?.speed || 1);
+}
+
+function ensureGate(s) {
+  if (!s.gate || typeof s.gate !== 'object') {
+    s.gate = {
+      a: 'closed',
+      aAt: 0,
+      b: 'closed',
+      bAt: 0,
+      aMaintenance: false,
+      bMaintenance: false,
+      aMaintenanceReason: null,
+      bMaintenanceReason: null,
+      aManualHold: false,
+      bManualHold: false,
+      antiPassback: true,
+      lastPlateA: null,
+      lastPlateB: null,
+      lastEventA: null,
+      lastEventB: null,
+    };
+  } else {
+    if (s.gate.aMaintenance === undefined) s.gate.aMaintenance = false;
+    if (s.gate.bMaintenance === undefined) s.gate.bMaintenance = false;
+    if (s.gate.aManualHold === undefined) s.gate.aManualHold = false;
+    if (s.gate.bManualHold === undefined) s.gate.bManualHold = false;
+    if (s.gate.antiPassback === undefined) s.gate.antiPassback = true;
+  }
+  return s.gate;
+}
+
+function recordGateEvent(s, gateKey, { plate, status, reason, at, confidence = 99.4 }) {
+  const gate = ensureGate(s);
+  const key = gateKey === 'b' ? 'lastEventB' : 'lastEventA';
+  gate[key] = {
+    plate: plate || '-',
+    status,
+    reason: reason || '',
+    at,
+    confidence,
+  };
+}
+
+function generateGuestPassCode() {
+  const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : null;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const bytes = new Uint8Array(3);
+    cryptoObj.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    return `VGP-${hex}`;
+  }
+  const fallbackHex = (
+    ((Date.now() & 0xfff) << 12) |
+    (Math.floor(Math.random() * 0xfff) & 0xfff)
+  )
+    .toString(16)
+    .toUpperCase()
+    .padStart(6, '0')
+    .slice(0, 6);
+  return `VGP-${fallbackHex}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,23 +193,104 @@ export function pickSlot(s, { kind, ev = false, residentId = null, plate = null,
 // Billing
 // ---------------------------------------------------------------------------
 export function computeFee(s, session, now) {
-  if (!session) return { fee: 0, minutes: 0, hours: 0, gross: 0, paid: 0, reason: '-' };
+  if (!session) {
+    return {
+      fee: 0,
+      minutes: 0,
+      hours: 0,
+      gross: 0,
+      paid: 0,
+      reason: '-',
+      parkingFee: 0,
+      evEnergyFee: 0,
+      evIdleFee: 0,
+      evStationName: null,
+      breakdown: [],
+    };
+  }
   const minutes = Math.max(0, Math.round((now - session.entryAt) / 60000));
   const resident = session.residentId ? s.residents.find((r) => r.id === session.residentId) : null;
-  if (session.kind === 'resident' && isSubscriptionActive(resident, now)) {
-    return { fee: 0, minutes, hours: Math.ceil(minutes / 60), gross: 0, paid: 0, reason: 'Langganan penghuni aktif' };
-  }
-  if (minutes <= TARIFF.graceMinutes) {
-    return { fee: 0, minutes, hours: 0, gross: 0, paid: session.paid || 0, reason: `Grace period ${TARIFF.graceMinutes} menit` };
-  }
-  const t = TARIFF[session.vehicleType] || TARIFF.car;
-  const hours = Math.max(1, Math.ceil(minutes / 60));
-  const raw = t.first + (hours - 1) * t.next;
-  const gross = Math.min(raw, t.dailyMax * Math.ceil(hours / 24));
+  const activeSub = session.kind === 'resident' && isSubscriptionActive(resident, now);
   const paid = session.paid || 0;
+
+  let parkingFee = 0;
+  let hours = 0;
+  let parkingReason = '';
+  let parkingLabel = '';
+
+  if (activeSub) {
+    hours = Math.ceil(minutes / 60);
+    parkingFee = 0;
+    parkingReason = 'Langganan penghuni aktif';
+    parkingLabel = `Parkir Penghuni (${minutes} mnt — Langganan Aktif)`;
+  } else if (minutes <= TARIFF.graceMinutes) {
+    hours = 0;
+    parkingFee = 0;
+    parkingReason = `Grace period ${TARIFF.graceMinutes} menit`;
+    parkingLabel = `Parkir (${minutes} mnt — Grace Period ${TARIFF.graceMinutes} mnt)`;
+  } else {
+    const t = TARIFF[session.vehicleType] || TARIFF.car;
+    hours = Math.max(1, Math.ceil(minutes / 60));
+    const raw = t.first + (hours - 1) * t.next;
+    parkingFee = Math.min(raw, t.dailyMax * Math.ceil(hours / 24));
+    parkingReason = resident
+      ? 'Langganan habis — tarif tamu'
+      : parkingFee < raw
+      ? 'Tarif maksimal harian'
+      : 'Tarif progresif tamu';
+    const typeLabel = session.vehicleType === 'moto' ? 'Motor' : 'Mobil';
+    parkingLabel = `Parkir ${typeLabel} (${hours} jam${parkingFee < raw ? ' • Maks Harian' : ''})`;
+  }
+
+  const evStation = session.evCharging ? EV_STATIONS[session.slotId] || null : null;
+  const kwhDelivered = evStation ? Math.max(0, Number(session.kwhDelivered || 0)) : 0;
+  const idleMinutes = evStation ? Math.max(0, Math.floor(Number(session.idleMinutes || 0))) : 0;
+  const evEnergyFee = evStation ? Math.round(kwhDelivered * evStation.ratePerKwh) : 0;
+  const evIdleFee =
+    evStation && idleMinutes > EV_IDLE_GRACE_MINUTES
+      ? (idleMinutes - EV_IDLE_GRACE_MINUTES) * evStation.idleFeePerMin
+      : 0;
+  const evStationName = evStation ? evStation.name : null;
+
+  const breakdown = [{ label: parkingLabel, amount: parkingFee }];
+  if (evStation) {
+    breakdown.push({
+      label: `EV Charging (${kwhDelivered.toFixed(1)} kWh × ${rupiahShort(evStation.ratePerKwh)})`,
+      amount: evEnergyFee,
+    });
+    if (evIdleFee > 0) {
+      breakdown.push({
+        label: `EV Idle Fee (${idleMinutes - EV_IDLE_GRACE_MINUTES} mnt overstay × ${rupiahShort(evStation.idleFeePerMin)})`,
+        amount: evIdleFee,
+      });
+    }
+  }
+  if (paid > 0) {
+    breakdown.push({
+      label: 'Sudah Dibayar (Extend/Deposit)',
+      amount: -paid,
+    });
+  }
+
+  const gross = parkingFee + evEnergyFee + evIdleFee;
   const fee = Math.max(0, gross - paid);
-  const reason = resident ? 'Langganan habis — tarif tamu' : gross < raw ? 'Tarif maksimal harian' : 'Tarif progresif tamu';
-  return { fee, minutes, hours, gross, paid, reason };
+  const reason = evStation
+    ? `${parkingReason} + EV Charging${evIdleFee > 0 ? ' & Idle Fee' : ''}`
+    : parkingReason;
+
+  return {
+    fee,
+    minutes,
+    hours,
+    gross,
+    paid,
+    reason,
+    parkingFee,
+    evEnergyFee,
+    evIdleFee,
+    evStationName,
+    breakdown,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -178,13 +329,149 @@ export function setFault(state, slotId, fault, now = Date.now()) {
 }
 
 // ---------------------------------------------------------------------------
-// Gate actions
+// Gate actions & Maintenance / Manual Override
 // ---------------------------------------------------------------------------
+export function setGateMaintenance(state, gateKey, maintenance, reason = '', now = Date.now()) {
+  const key = String(gateKey || '').toLowerCase();
+  if (key !== 'a' && key !== 'b') {
+    return { state, result: { ok: false, message: 'Pilih gate yang valid ("a" atau "b").' } };
+  }
+  const s = clone(state);
+  const gate = ensureGate(s);
+  const maint = Boolean(maintenance);
+  const maintKey = key === 'a' ? 'aMaintenance' : 'bMaintenance';
+  const reasonKey = key === 'a' ? 'aMaintenanceReason' : 'bMaintenanceReason';
+  const holdKey = key === 'a' ? 'aManualHold' : 'bManualHold';
+  const gateName = key === 'a' ? 'Gate A (Masuk)' : 'Gate B (Keluar)';
+  const cleanReason = String(reason || '').trim() || 'Perawatan teknis operator';
+
+  gate[maintKey] = maint;
+  gate[reasonKey] = maint ? cleanReason : null;
+
+  if (maint) {
+    gate[key] = 'closed';
+    gate[holdKey] = false;
+    if (key === 'b') gate.bOpenAt = null;
+    recordGateEvent(s, key, {
+      plate: 'MAINTENANCE',
+      status: 'DENIED_MAINT',
+      reason: cleanReason,
+      at: now,
+      confidence: 100,
+    });
+    pushEvent(s, 'danger', `🚧 ${gateName} masuk mode MAINTENANCE (${cleanReason}) — akses & manual override dikunci`, now);
+    pushNotification(
+      s,
+      'warn',
+      `${gateName} Maintenance Aktif`,
+      `${gateName} ditutup sementara oleh operator: ${cleanReason}.`,
+      now
+    );
+    return { state: s, result: { ok: true, message: `${gateName} dikunci dalam mode MAINTENANCE.` } };
+  }
+
+  pushEvent(s, 'success', `✅ ${gateName} selesai MAINTENANCE — beroperasi normal kembali`, now);
+  pushNotification(
+    s,
+    'success',
+    `${gateName} Kembali Normal`,
+    `Mode maintenance ${gateName} telah dinonaktifkan.`,
+    now
+  );
+  return { state: s, result: { ok: true, message: `${gateName} kembali beroperasi normal.` } };
+}
+
+export function toggleGateManual(state, gateKey, open, reason = '', now = Date.now()) {
+  const key = String(gateKey || '').toLowerCase();
+  if (key !== 'a' && key !== 'b') {
+    return { state, result: { ok: false, message: 'Pilih gate yang valid ("a" atau "b").' } };
+  }
+  const s = clone(state);
+  const gate = ensureGate(s);
+  const maintKey = key === 'a' ? 'aMaintenance' : 'bMaintenance';
+  const atKey = key === 'a' ? 'aAt' : 'bAt';
+  const holdKey = key === 'a' ? 'aManualHold' : 'bManualHold';
+  const gateName = key === 'a' ? 'Gate A (Masuk)' : 'Gate B (Keluar)';
+  const cleanReason = String(reason || '').trim();
+  const shouldOpen = Boolean(open);
+
+  if (shouldOpen && gate[maintKey]) {
+    recordGateEvent(s, key, {
+      plate: 'MANUAL OVERRIDE',
+      status: 'DENIED_MAINT',
+      reason: gate[key === 'a' ? 'aMaintenanceReason' : 'bMaintenanceReason'] || `${gateName} sedang maintenance`,
+      at: now,
+      confidence: 100,
+    });
+    pushEvent(s, 'danger', `🚧 ${gateName}: Perintah buka manual ditolak — gate sedang dalam mode MAINTENANCE`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'MAINTENANCE',
+        message: `${gateName} sedang MAINTENANCE. Nonaktifkan mode maintenance terlebih dahulu sebelum membuka palang.`,
+      },
+    };
+  }
+
+  if (shouldOpen) {
+    gate[key] = 'open';
+    gate[atKey] = now;
+    gate[holdKey] = true;
+    if (key === 'b') gate.bOpenAt = null;
+    recordGateEvent(s, key, {
+      plate: 'MANUAL OPEN',
+      status: 'GRANTED',
+      reason: cleanReason || 'Dibuka manual oleh operator',
+      at: now,
+      confidence: 100,
+    });
+    pushEvent(s, 'warn', `🔓 Override Manual ${gateName}: Palang DIBUKA operator${cleanReason ? ` (${cleanReason})` : ''}`, now);
+    return { state: s, result: { ok: true, message: `${gateName} dibuka secara manual.` } };
+  }
+
+  gate[key] = 'closed';
+  gate[atKey] = now;
+  gate[holdKey] = false;
+  if (key === 'b') gate.bOpenAt = null;
+  pushEvent(s, 'info', `🔒 Override Manual ${gateName}: Palang DITUTUP operator${cleanReason ? ` (${cleanReason})` : ''}`, now);
+  return { state: s, result: { ok: true, message: `${gateName} ditutup.` } };
+}
+
 export function tapIn(state, identifier, now = Date.now(), opts = {}) {
   const raw = String(identifier || '').trim();
   if (!raw) return { state, result: { ok: false, message: 'Masukkan Access Card / plat nomor' } };
   const s = clone(state);
+  const gate = ensureGate(s);
   const match = findResident(s, raw);
+  const requestedSlotId = opts.slotId || opts.targetSlotId || null;
+
+  const previewPlate = match
+    ? match.vehicle.plate
+    : PLATE_RE.test(normPlate(raw))
+    ? formatPlate(raw)
+    : raw.toUpperCase();
+
+  if (gate.aMaintenance) {
+    gate.a = 'closed';
+    recordGateEvent(s, 'a', {
+      plate: previewPlate,
+      status: 'DENIED_MAINT',
+      reason: gate.aMaintenanceReason || 'Gate A sedang maintenance',
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'danger', `🚧 GATE A MAINTENANCE: Percobaan masuk ${previewPlate} ditolak — Gate A ditutup sementara`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'MAINTENANCE',
+        message: 'GATE A SEDANG MAINTENANCE — Akses masuk ditutup sementara oleh operator.',
+      },
+    };
+  }
+
   let plate;
   let kind = 'visitor';
   let resident = null;
@@ -194,7 +481,18 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
   if (match) {
     resident = match.resident;
     vehicle = match.vehicle;
+    if (requestedSlotId && match.via === 'card' && SLOT_MAP[requestedSlotId]?.kind === 'moto') {
+      const motoVeh = resident.vehicles.find((v) => v.type === 'moto');
+      if (motoVeh) vehicle = motoVeh;
+    }
     if (resident.cardBlocked) {
+      recordGateEvent(s, 'a', {
+        plate: vehicle?.plate || resident.card,
+        status: 'DENIED_BLOCKED',
+        reason: resident.cardBlockedReason || `Kartu ${resident.card} diblokir`,
+        at: now,
+        confidence: 99.4,
+      });
       pushEvent(
         s,
         'danger',
@@ -212,6 +510,7 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
         state: s,
         result: {
           ok: false,
+          reasonCode: 'BLOCKED',
           message: `🚨 AKSES DITOLAK: Kartu ${resident.card} (${resident.name}) berstatus DIBLOKIR (Laporan Kartu Hilang)!`,
         },
       };
@@ -221,17 +520,50 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
     if (kind === 'visitor') note = ' (langganan habis → tarif tamu)';
   } else {
     if (!PLATE_RE.test(normPlate(raw))) {
+      recordGateEvent(s, 'a', {
+        plate: raw.toUpperCase(),
+        status: 'DENIED_BLOCKED',
+        reason: 'Kartu / plat tidak dikenali ANPR',
+        at: now,
+        confidence: 99.4,
+      });
       pushEvent(s, 'danger', `Gate A: "${raw}" ditolak — kartu/plat tidak dikenali ANPR`, now);
-      return { state: s, result: { ok: false, message: `"${raw}" tidak dikenali. Gunakan Access Card (mis. VP-01A) atau plat nomor (mis. D 1234 ABC).` } };
+      return {
+        state: s,
+        result: {
+          ok: false,
+          reasonCode: 'INVALID_IDENTIFIER',
+          message: `"${raw}" tidak dikenali. Gunakan Access Card (mis. VP-01A) atau plat nomor (mis. D 1234 ABC).`,
+        },
+      };
     }
     plate = formatPlate(raw);
   }
 
-  const vehicleType = vehicle?.type || opts.vehicleType || 'car';
+  const targetGeo = requestedSlotId ? SLOT_MAP[requestedSlotId] : null;
+  if (requestedSlotId && !targetGeo) {
+    return { state: s, result: { ok: false, reasonCode: 'SLOT_UNAVAILABLE', message: `Slot ${requestedSlotId} tidak ditemukan.` } };
+  }
+
+  const vehicleType = vehicle?.type || opts.vehicleType || targetGeo?.kind || 'car';
   const existing = sessionByPlate(s, plate);
-  if (existing && s.gate.antiPassback) {
+  if (existing && gate.antiPassback) {
+    recordGateEvent(s, 'a', {
+      plate,
+      status: 'DENIED_APB',
+      reason: `Anti-Passback: masih tercatat di slot ${existing.slotId}`,
+      at: now,
+      confidence: 99.4,
+    });
     pushEvent(s, 'danger', `Gate A: ${plate} ditolak — ANTI-PASSBACK (tercatat masih di dalam, slot ${existing.slotId})`, now);
-    return { state: s, result: { ok: false, message: `Anti-Passback: ${plate} masih tercatat di dalam (slot ${existing.slotId}). Kartu tidak bisa dipakai 2x / dipinjamkan.` } };
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'ANTI_PASSBACK',
+        message: `Anti-Passback: ${plate} masih tercatat di dalam (slot ${existing.slotId}). Kartu tidak bisa dipakai 2x / dipinjamkan.`,
+      },
+    };
   }
 
   // Reservasi?
@@ -239,25 +571,85 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
     (b) => b.status === 'confirmed' && normPlate(b.plate) === normPlate(plate) && now >= b.start - BOOKING_EARLY_MS && now <= b.end
   );
   let slotId = null;
-  if (booking && slotAvailable(s, booking.slotId, now, { plate, residentId: resident?.id })) {
-    slotId = booking.slotId;
-  } else booking = null;
 
-  if (!slotId && resident && vehicleType === 'car' && resident.assignedSlot && kind === 'resident') {
-    if (slotAvailable(s, resident.assignedSlot, now, { plate, residentId: resident.id })) slotId = resident.assignedSlot;
-    else pushEvent(s, 'warn', `Slot dedicated ${resident.assignedSlot} milik ${resident.name} sedang terisi kendaraan lain!`, now);
+  if (requestedSlotId) {
+    if (targetGeo.kind !== vehicleType) {
+      recordGateEvent(s, 'a', {
+        plate,
+        status: 'DENIED_BLOCKED',
+        reason: `Slot ${requestedSlotId} khusus ${targetGeo.kind === 'moto' ? 'motor' : 'mobil'}`,
+        at: now,
+        confidence: 99.4,
+      });
+      return {
+        state: s,
+        result: {
+          ok: false,
+          reasonCode: 'SLOT_UNAVAILABLE',
+          message: `Slot ${requestedSlotId} khusus untuk ${targetGeo.kind === 'moto' ? 'motor' : 'mobil'}.`,
+        },
+      };
+    }
+    if (!slotAvailable(s, requestedSlotId, now, { plate, residentId: resident?.id })) {
+      recordGateEvent(s, 'a', {
+        plate,
+        status: 'DENIED_BLOCKED',
+        reason: `Slot ${requestedSlotId} tidak tersedia`,
+        at: now,
+        confidence: 99.4,
+      });
+      pushEvent(s, 'warn', `Gate A: ${plate} ditahan — slot pilihan ${requestedSlotId} tidak tersedia`, now);
+      return {
+        state: s,
+        result: {
+          ok: false,
+          reasonCode: 'SLOT_UNAVAILABLE',
+          message: `Slot ${requestedSlotId} tidak tersedia (terisi, fault, atau dedicated penghuni/reservasi lain).`,
+        },
+      };
+    }
+    slotId = requestedSlotId;
+    if (booking && booking.slotId !== requestedSlotId) booking = null;
+  } else {
+    if (booking && slotAvailable(s, booking.slotId, now, { plate, residentId: resident?.id })) {
+      slotId = booking.slotId;
+    } else booking = null;
+
+    if (!slotId && resident && vehicleType === 'car' && resident.assignedSlot && kind === 'resident') {
+      if (slotAvailable(s, resident.assignedSlot, now, { plate, residentId: resident.id })) slotId = resident.assignedSlot;
+      else pushEvent(s, 'warn', `Slot dedicated ${resident.assignedSlot} milik ${resident.name} sedang terisi kendaraan lain!`, now);
+    }
+    if (!slotId) {
+      slotId = pickSlot(s, { kind: vehicleType, ev: !!opts.ev, residentId: resident?.id, plate, now });
+    }
   }
+
   if (!slotId) {
-    slotId = pickSlot(s, { kind: vehicleType, ev: !!opts.ev, residentId: resident?.id, plate, now });
-  }
-  if (!slotId) {
+    recordGateEvent(s, 'a', {
+      plate,
+      status: 'DENIED_BLOCKED',
+      reason: `Area ${vehicleType === 'moto' ? 'motor' : 'mobil'} penuh`,
+      at: now,
+      confidence: 99.4,
+    });
     pushEvent(s, 'warn', `Gate A: ${plate} ditahan — area ${vehicleType === 'moto' ? 'motor' : 'mobil'} PENUH`, now);
-    return { state: s, result: { ok: false, message: `Parkir ${vehicleType === 'moto' ? 'motor' : 'mobil'} PENUH. Papan informasi di ramp menampilkan "FULL".` } };
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'FULL',
+        message: `Parkir ${vehicleType === 'moto' ? 'motor' : 'mobil'} PENUH. Papan informasi di ramp menampilkan "FULL".`,
+      },
+    };
   }
 
   const st = s.slots[slotId];
+  const slotGeo = SLOT_MAP[slotId];
   if (st.bollard === 'up') st.bollard = 'down';
   if (booking) booking.status = 'checked_in';
+
+  const isEvBay = slotGeo?.special === 'ev';
+  const startEvCharging = Boolean(opts.evCharging || (isEvBay && opts.ev));
 
   const session = {
     id: uid('ses'),
@@ -268,7 +660,16 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
     vehicleType,
     model: vehicle?.model || opts.model || (vehicleType === 'moto' ? 'Motor Tamu' : 'Mobil Tamu'),
     color: vehicle?.color || opts.color || randomColor(),
-    ev: !!opts.ev,
+    ev: Boolean(opts.ev || isEvBay),
+    ...(startEvCharging
+      ? {
+          evCharging: true,
+          soc: opts.soc ?? 40,
+          targetSoc: opts.targetSoc ?? 90,
+          kwhDelivered: opts.kwhDelivered ?? 0,
+          idleMinutes: 0,
+        }
+      : {}),
     entryAt: now,
     phase: 'arriving',
     phaseAt: now,
@@ -277,10 +678,18 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
     bookingId: booking?.id || null,
   };
   s.sessions.push(session);
-  s.gate.a = 'open';
-  s.gate.aAt = now;
-  s.gate.lastPlateA = plate;
+  gate.a = 'open';
+  gate.aAt = now;
+  gate.aManualHold = false;
+  gate.lastPlateA = plate;
   const who = resident ? `${resident.name} (${resident.unit})` : 'Tamu';
+  recordGateEvent(s, 'a', {
+    plate,
+    status: 'GRANTED',
+    reason: `${who}${note} → Slot ${slotId}${booking ? ' (reservasi)' : ''}`,
+    at: now,
+    confidence: 99.4,
+  });
   pushEvent(s, 'success', `Gate A: ${plate} • ${who}${note} → diarahkan ke ${slotId}${booking ? ' (reservasi)' : ''}`, now);
   return { state: s, result: { ok: true, message: `Selamat datang! ${plate} → menuju slot ${slotId}${note}`, slotId, sessionId: session.id } };
 }
@@ -302,8 +711,31 @@ export function quoteExit(state, identifier, now = Date.now()) {
 
 export function payAndExit(state, sessionId, method = 'QRIS', now = Date.now()) {
   const s = clone(state);
+  const gate = ensureGate(s);
   const session = s.sessions.find((x) => x.id === sessionId);
   if (!session) return { state, result: { ok: false, message: 'Sesi tidak ditemukan' } };
+
+  if (gate.bMaintenance) {
+    gate.b = 'closed';
+    gate.bOpenAt = null;
+    recordGateEvent(s, 'b', {
+      plate: session.plate,
+      status: 'DENIED_MAINT',
+      reason: gate.bMaintenanceReason || 'Gate B sedang maintenance',
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'danger', `🚧 GATE B MAINTENANCE: Keluar ${session.plate} dari ${session.slotId} ditolak — Gate B ditutup sementara`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'MAINTENANCE',
+        message: 'GATE B SEDANG MAINTENANCE — Gunakan jalur keluar darurat / hubungi operator.',
+      },
+    };
+  }
+
   const bill = computeFee(s, session, now);
   const trx = {
     id: uid('trx'),
@@ -312,6 +744,11 @@ export function payAndExit(state, sessionId, method = 'QRIS', now = Date.now()) 
     slotId: session.slotId,
     durationText: `${bill.minutes} mnt (${bill.hours || 1} jam)`,
     amount: bill.fee,
+    parkingAmount: Math.max(0, bill.parkingFee),
+    evAmount: bill.evEnergyFee + bill.evIdleFee,
+    evEnergyFee: bill.evEnergyFee,
+    evIdleFee: bill.evIdleFee,
+    breakdown: bill.breakdown,
     method,
     at: now,
     kind: session.kind === 'resident' ? 'resident' : 'visitor',
@@ -329,15 +766,84 @@ export function payAndExit(state, sessionId, method = 'QRIS', now = Date.now()) 
   session.phaseAt = now;
   session.exitMethod = method;
   applyDistance(s, session.slotId, emptyDistance(session.vehicleType), now);
-  s.gate.bOpenAt = now + (DEPART_MS * 0.7) / speedOf(s);
-  s.gate.lastPlateB = session.plate;
+  gate.bOpenAt = now + (DEPART_MS * 0.7) / speedOf(s);
+  gate.bManualHold = false;
+  gate.lastPlateB = session.plate;
+  recordGateEvent(s, 'b', {
+    plate: session.plate,
+    status: 'PAID',
+    reason: bill.fee > 0 ? `Lunas ${rupiahShort(bill.fee)} via ${method} (Slot ${session.slotId})` : `Keluar Gratis • ${bill.reason} (Slot ${session.slotId})`,
+    at: now,
+    confidence: 99.4,
+  });
   pushEvent(
     s,
     'info',
     `Gate B: ${session.plate} keluar dari ${session.slotId}${bill.fee > 0 ? ` • bayar ${rupiahShort(bill.fee)} via ${method}` : ' • gratis (' + bill.reason + ')'}`,
     now
   );
-  return { state: s, result: { ok: true, message: `${session.plate} keluar. E-Receipt ${trx.invoiceNo} diterbitkan.`, fee: bill.fee, receipt: trx } };
+  return { state: s, result: { ok: true, message: `${session.plate} keluar. E-Receipt ${trx.invoiceNo} diterbitkan.`, fee: bill.fee, bill, receipt: trx } };
+}
+
+export function changeResidentPlan(state, residentId, nextPlan, now = Date.now()) {
+  const planKey = String(nextPlan || '').toLowerCase();
+  const planObj = PLANS[planKey];
+  if (!planObj) {
+    return { state, result: { ok: false, message: 'Paket langganan tidak valid (pilih basic, premium, atau ev).' } };
+  }
+  const s = clone(state);
+  const r = s.residents.find((x) => x.id === residentId);
+  if (!r) {
+    return { state, result: { ok: false, message: 'Penghuni tidak ditemukan.' } };
+  }
+
+  const prevPlan = r.plan;
+  const wasActive = isSubscriptionActive(r, now);
+  r.plan = planKey;
+  r.subscriptionUntil = Math.max(r.subscriptionUntil || now, now) + 30 * 24 * 3600 * 1000;
+
+  const actionLabel =
+    prevPlan === planKey
+      ? wasActive
+        ? `Perpanjang ${planObj.name} (+30 hari)`
+        : `Aktivasi ulang ${planObj.name} (30 hari)`
+      : `Ubah paket ke ${planObj.name}`;
+
+  const trx = {
+    id: uid('trx'),
+    invoiceNo: makeInvoiceNo(now),
+    plate: r.vehicles[0]?.plate || r.card,
+    slotId: r.assignedSlot || 'A01',
+    durationText: `Langganan 30 hari • ${planObj.name}`,
+    amount: planObj.price,
+    method: 'QRIS',
+    at: now,
+    kind: 'subscription',
+    residentId: r.id,
+    plan: planKey,
+  };
+  s.transactions.unshift(trx);
+  if (s.transactions.length > 400) s.transactions.length = 400;
+
+  pushEvent(s, 'success', `💳 ${actionLabel} — ${r.name} (${r.card}) • ${rupiahShort(planObj.price)}`, now);
+  pushNotification(
+    s,
+    'success',
+    `Paket ${planObj.name} Aktif`,
+    `${actionLabel} untuk ${r.name} berhasil (${rupiahShort(planObj.price)}). Aktif hingga ${new Date(r.subscriptionUntil).toLocaleDateString('id-ID')}.`,
+    now
+  );
+
+  return {
+    state: s,
+    result: {
+      ok: true,
+      message: `${actionLabel} berhasil (${rupiahShort(planObj.price)}).`,
+      resident: r,
+      plan: planObj,
+      receipt: trx,
+    },
+  };
 }
 
 export function extendSession(state, sessionId, hours = 1, method = 'QRIS', now = Date.now()) {
@@ -406,7 +912,17 @@ export function createBooking(state, { slotId, plate, name, start, hours }, now 
   const s = clone(state);
   const bk = { id: uid('bk'), slotId, plate: formatPlate(plate), name: name || 'Tamu', start, end, status: 'confirmed', createdAt: now, fee: TARIFF.bookingFee };
   s.bookings.unshift(bk);
-  s.transactions.unshift({ id: uid('trx'), plate: bk.plate, amount: TARIFF.bookingFee, method: 'QRIS', at: now, kind: 'booking' });
+  s.transactions.unshift({
+    id: uid('trx'),
+    invoiceNo: makeInvoiceNo(now),
+    plate: bk.plate,
+    slotId,
+    durationText: `Reservasi ${hours} jam`,
+    amount: TARIFF.bookingFee,
+    method: 'QRIS',
+    at: now,
+    kind: 'booking',
+  });
   if (geo.hasBollard && !isOccupiedStatus(st.status)) s.slots[slotId].bollard = 'up';
   pushEvent(s, 'info', `Reservasi ${slotId} untuk ${bk.plate} (${bk.name}) dikonfirmasi`, now);
   return { state: s, result: { ok: true, message: `Reservasi ${slotId} berhasil. Datang maksimal 15 menit setelah jam mulai.`, booking: bk } };
@@ -483,14 +999,16 @@ export function toggleBlockAccessCard(state, residentId, reason = 'Kartu Hilang 
 // ---------------------------------------------------------------------------
 // 2. QR Tamu via WhatsApp (Visitor QR Pass + Share WA + Scan Gate A)
 // ---------------------------------------------------------------------------
-export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate, slotId, hours = 4 }, now = Date.now()) {
+export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate, slotId, hours = 24 }, now = Date.now()) {
   if (!PLATE_RE.test(normPlate(plate))) {
     return { state, result: { ok: false, message: 'Format plat nomor tamu tidak valid (contoh: B 8899 GST).' } };
   }
   const s = clone(state);
   const host = s.residents.find((r) => r.id === hostId) || s.residents[0];
   const cleanPhone = String(guestPhone || '6281234567890').replace(/[^0-9]/g, '');
-  const code = `VQR-${Math.floor(1000 + Math.random() * 9000)}`;
+  const rawHours = Number(hours);
+  const clampedHours = Number.isFinite(rawHours) ? Math.max(1, Math.min(24, Math.round(rawHours))) : 24;
+  const code = generateGuestPassCode();
   const targetSlot =
     slotId && slotAvailable(s, slotId, now)
       ? slotId
@@ -505,26 +1023,27 @@ export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate,
     guestPhone: cleanPhone.startsWith('0') ? `62${cleanPhone.slice(1)}` : cleanPhone || '6281234567890',
     plate: formatPlate(plate),
     slotId: targetSlot,
-    validUntil: now + hours * 3600 * 1000,
+    durationHours: clampedHours,
+    validUntil: now + clampedHours * 3600 * 1000,
     createdAt: now,
     status: 'ACTIVE',
   };
   if (!Array.isArray(s.guestPasses)) s.guestPasses = [];
   s.guestPasses.unshift(pass);
 
-  pushEvent(s, 'info', `📲 QR Tamu ${code} diterbitkan oleh ${host.name} untuk ${pass.guestName} (${pass.plate} → Slot ${targetSlot})`, now);
+  pushEvent(s, 'info', `📲 QR Tamu ${code} diterbitkan oleh ${host.name} untuk ${pass.guestName} (${pass.plate} → Slot ${targetSlot}, ${clampedHours} jam)`, now);
   pushNotification(
     s,
     'success',
     `QR Tamu ${code} Siap Dikirim ke WhatsApp`,
-    `Undangan parkir untuk ${pass.guestName} (${pass.plate}) di Slot ${targetSlot} aktif selama ${hours} jam.`,
+    `Undangan parkir untuk ${pass.guestName} (${pass.plate}) di Slot ${targetSlot} aktif selama ${clampedHours} jam.`,
     now
   );
   return {
     state: s,
     result: {
       ok: true,
-      message: `QR Pass ${code} berhasil dibuat untuk ${pass.guestName} (Slot ${targetSlot}).`,
+      message: `QR Pass ${code} berhasil dibuat untuk ${pass.guestName} (Slot ${targetSlot}, ${clampedHours} jam).`,
       pass,
     },
   };
@@ -532,14 +1051,89 @@ export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate,
 
 export function scanGuestQrPass(state, passIdOrCode, now = Date.now()) {
   const s = clone(state);
+  const gate = ensureGate(s);
   const pass = (s.guestPasses || []).find((p) => p.id === passIdOrCode || p.code === passIdOrCode);
   if (!pass) return { state, result: { ok: false, message: 'QR Pass tidak ditemukan.' } };
-  if (pass.status === 'CHECKED_IN') {
-    return { state, result: { ok: false, message: `QR Pass ${pass.code} sudah digunakan (One-Time Pass).` } };
+
+  if (gate.aMaintenance) {
+    gate.a = 'closed';
+    recordGateEvent(s, 'a', {
+      plate: pass.plate,
+      status: 'DENIED_MAINT',
+      reason: gate.aMaintenanceReason || `Gate A maintenance (QR ${pass.code})`,
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'danger', `🚧 GATE A MAINTENANCE: Scan QR ${pass.code} (${pass.plate}) ditolak — Gate A ditutup sementara`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'MAINTENANCE',
+        message: 'GATE A SEDANG MAINTENANCE — Akses masuk ditutup sementara oleh operator.',
+      },
+    };
   }
+
+  if (pass.status === 'CHECKED_IN') {
+    return { state, result: { ok: false, reasonCode: 'ALREADY_USED', message: `QR Pass ${pass.code} sudah digunakan (One-Time Pass).` } };
+  }
+
+  if (pass.status === 'EXPIRED' || now > pass.validUntil) {
+    pass.status = 'EXPIRED';
+    recordGateEvent(s, 'a', {
+      plate: pass.plate,
+      status: 'DENIED_BLOCKED',
+      reason: `QR Pass ${pass.code} sudah kedaluwarsa`,
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'danger', `Gate A QR Scan: ${pass.code} (${pass.plate}) ditolak — QR Pass sudah kedaluwarsa (EXPIRED)`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'EXPIRED',
+        message: `QR Pass ${pass.code} sudah kedaluwarsa dan tidak dapat digunakan lagi.`,
+      },
+    };
+  }
+
+  const existing = sessionByPlate(s, pass.plate);
+  if (existing && gate.antiPassback) {
+    recordGateEvent(s, 'a', {
+      plate: pass.plate,
+      status: 'DENIED_APB',
+      reason: `Anti-Passback: ${pass.plate} masih di slot ${existing.slotId}`,
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'danger', `Gate A QR Scan: ${pass.code} (${pass.plate}) ditolak — ANTI-PASSBACK (masih di slot ${existing.slotId})`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'ANTI_PASSBACK',
+        message: `Anti-Passback: ${pass.plate} masih tercatat di dalam (slot ${existing.slotId}). QR tidak dapat dipakai ulang saat kendaraan masih parkir.`,
+      },
+    };
+  }
+
   const slotId = slotAvailable(s, pass.slotId, now, { plate: pass.plate })
     ? pass.slotId
-    : pickSlot(s, { kind: 'car', plate: pass.plate, now }) || pass.slotId;
+    : pickSlot(s, { kind: 'car', plate: pass.plate, now });
+
+  if (!slotId) {
+    recordGateEvent(s, 'a', {
+      plate: pass.plate,
+      status: 'DENIED_BLOCKED',
+      reason: 'Area parkir mobil penuh',
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'warn', `Gate A QR Scan: ${pass.code} (${pass.plate}) ditahan — area mobil PENUH`, now);
+    return { state: s, result: { ok: false, reasonCode: 'FULL', message: 'Parkir mobil PENUH. Tamu belum dapat masuk.' } };
+  }
 
   pass.status = 'CHECKED_IN';
   pass.slotId = slotId;
@@ -557,9 +1151,17 @@ export function scanGuestQrPass(state, passIdOrCode, now = Date.now()) {
     phaseAt: now,
     paid: 0,
   });
-  s.gate.a = 'open';
-  s.gate.aAt = now;
-  s.gate.lastPlateA = pass.plate;
+  gate.a = 'open';
+  gate.aAt = now;
+  gate.aManualHold = false;
+  gate.lastPlateA = pass.plate;
+  recordGateEvent(s, 'a', {
+    plate: pass.plate,
+    status: 'GRANTED',
+    reason: `QR Tamu ${pass.code} (${pass.guestName}) → Slot ${slotId}`,
+    at: now,
+    confidence: 99.4,
+  });
 
   pushEvent(s, 'success', `📲 Gate A QR Scan: ${pass.code} (${pass.guestName} • ${pass.plate}) valid → menuju Slot ${slotId}`, now);
   pushNotification(
@@ -589,10 +1191,38 @@ export function requestValetDropoff(state, { residentId, plate, model, lobby = '
   if (!PLATE_RE.test(normPlate(rawPlate))) {
     return { state, result: { ok: false, message: 'Masukkan plat nomor kendaraan yang valid.' } };
   }
-  if (sessionByPlate(state, rawPlate)) {
-    return { state, result: { ok: false, message: `${rawPlate} sudah tercatat di dalam basement.` } };
-  }
   const s = clone(state);
+  const gate = ensureGate(s);
+  if (gate.aMaintenance) {
+    gate.a = 'closed';
+    recordGateEvent(s, 'a', {
+      plate: rawPlate,
+      status: 'DENIED_MAINT',
+      reason: gate.aMaintenanceReason || 'Gate A sedang maintenance',
+      at: now,
+      confidence: 99.4,
+    });
+    pushEvent(s, 'danger', `🚧 GATE A MAINTENANCE: Valet dropoff ${rawPlate} ditolak — Gate A ditutup sementara`, now);
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'MAINTENANCE',
+        message: 'GATE A SEDANG MAINTENANCE — Akses masuk ditutup sementara oleh operator.',
+      },
+    };
+  }
+  const existing = sessionByPlate(s, rawPlate);
+  if (existing && gate.antiPassback) {
+    recordGateEvent(s, 'a', {
+      plate: rawPlate,
+      status: 'DENIED_APB',
+      reason: `Anti-Passback: masih di slot ${existing.slotId}`,
+      at: now,
+      confidence: 99.4,
+    });
+    return { state: s, result: { ok: false, reasonCode: 'ANTI_PASSBACK', message: `${rawPlate} sudah tercatat di dalam basement (Slot ${existing.slotId}).` } };
+  }
   const res = s.residents.find((r) => r.id === residentId);
   const slotId =
     (res?.assignedSlot && slotAvailable(s, res.assignedSlot, now, { residentId: res.id }))
@@ -619,9 +1249,17 @@ export function requestValetDropoff(state, { residentId, plate, model, lobby = '
     phaseAt: now,
     paid: 0,
   });
-  s.gate.a = 'open';
-  s.gate.aAt = now;
-  s.gate.lastPlateA = rawPlate;
+  gate.a = 'open';
+  gate.aAt = now;
+  gate.aManualHold = false;
+  gate.lastPlateA = rawPlate;
+  recordGateEvent(s, 'a', {
+    plate: rawPlate,
+    status: 'GRANTED',
+    reason: `Valet ${ticketNo} (${lobby}) → Slot ${slotId}`,
+    at: now,
+    confidence: 99.4,
+  });
 
   const vlt = {
     id: uid('vlt'),
@@ -806,27 +1444,54 @@ export function resolveIntrusion(state, slotId, now = Date.now()) {
 // ---------------------------------------------------------------------------
 export function assignEvFromQueue(state, slotId = 'B03', now = Date.now()) {
   const s = clone(state);
+  const gate = ensureGate(s);
   if (!EV_STATIONS[slotId]) return { state, result: { ok: false, message: 'Pilih slot EV (B01–B04).' } };
   if (sessionBySlot(s, slotId) || isOccupiedStatus(s.slots[slotId]?.status)) {
     return { state, result: { ok: false, message: `Stasiun ${slotId} sedang digunakan.` } };
   }
-  const nextEv = (s.evQueue || [])[0] || {
+
+  const queue = Array.isArray(s.evQueue) ? s.evQueue : [];
+  const candidate = queue[0] || {
     id: uid('evq'),
     plate: 'B 1920 ION',
     model: 'Hyundai Ioniq 5',
     owner: 'Tamu EV Fast Charge',
   };
-  if (s.evQueue?.length) s.evQueue.shift();
+
+  const existing = sessionByPlate(s, candidate.plate);
+  if (existing && gate.antiPassback) {
+    pushEvent(
+      s,
+      'danger',
+      `⚡ EV Charger ${slotId}: ${candidate.plate} ditolak — ANTI-PASSBACK (masih aktif di Slot ${existing.slotId})`,
+      now
+    );
+    return {
+      state: s,
+      result: {
+        ok: false,
+        reasonCode: 'ANTI_PASSBACK',
+        message: `Anti-Passback: ${candidate.plate} masih tercatat di dalam (Slot ${existing.slotId}). Tidak dapat memulai sesi EV ganda.`,
+      },
+    };
+  }
+
+  if (queue.length) queue.shift();
+
+  const resMatch = findResident(s, candidate.plate);
+  const resident = resMatch?.resident || null;
+  const kind = resident && isSubscriptionActive(resident, now) ? 'resident' : 'visitor';
 
   s.slots[slotId].distance = 48;
   s.slots[slotId].status = 'OCCUPIED';
   s.sessions.push({
     id: uid('ses'),
-    plate: nextEv.plate,
+    plate: formatPlate(candidate.plate),
     slotId,
-    kind: 'visitor',
+    kind,
+    residentId: resident?.id || null,
     vehicleType: 'car',
-    model: nextEv.model || 'Hyundai Ioniq 5',
+    model: candidate.model || 'Hyundai Ioniq 5',
     color: '#1e88e5',
     ev: true,
     evCharging: true,
@@ -840,8 +1505,8 @@ export function assignEvFromQueue(state, slotId = 'B03', now = Date.now()) {
     paid: 0,
   });
 
-  pushEvent(s, 'success', `⚡ EV Charger ${slotId}: ${nextEv.plate} (${nextEv.model}) mulai mengisi daya dari 32% SoC`, now);
-  return { state: s, result: { ok: true, message: `⚡ ${nextEv.plate} terhubung ke ${EV_STATIONS[slotId].name}.` } };
+  pushEvent(s, 'success', `⚡ EV Charger ${slotId}: ${candidate.plate} (${candidate.model}) mulai mengisi daya dari 32% SoC`, now);
+  return { state: s, result: { ok: true, message: `⚡ ${candidate.plate} terhubung ke ${EV_STATIONS[slotId].name}.` } };
 }
 
 export function addEvQueueItem(state, { plate, model, owner }, now = Date.now()) {
@@ -1027,14 +1692,18 @@ export function tick(state, now = Date.now()) {
     });
   }
 
-  // 3) Gate auto-close
-  if (state.gate.a === 'open' && now - state.gate.aAt > GATE_OPEN_MS) w().gate.a = 'closed';
-  if (state.gate.bOpenAt && now >= state.gate.bOpenAt) {
+  // 3) Gate auto-close (hanya jika tidak dikunci terbuka manual oleh operator)
+  if (state.gate.a === 'open' && !state.gate.aManualHold && now - state.gate.aAt > GATE_OPEN_MS) {
+    w().gate.a = 'closed';
+  }
+  if (state.gate.bOpenAt && now >= state.gate.bOpenAt && !state.gate.bMaintenance) {
     w().gate.b = 'open';
     s.gate.bAt = now;
     s.gate.bOpenAt = null;
   }
-  if (state.gate.b === 'open' && now - state.gate.bAt > GATE_OPEN_MS) w().gate.b = 'closed';
+  if (state.gate.b === 'open' && !state.gate.bManualHold && now - state.gate.bAt > GATE_OPEN_MS) {
+    w().gate.b = 'closed';
+  }
 
   // 4) Reservasi: no-show & selesai
   state.bookings.forEach((b, i) => {
@@ -1094,17 +1763,21 @@ function autoTrafficStep(s, now) {
   const r = Math.random();
   const parkedVisitors = s.sessions.filter((x) => x.phase === 'parked' && x.kind === 'visitor');
   const parkedResidents = s.sessions.filter((x) => x.phase === 'parked' && x.kind === 'resident');
-  if (r < 0.32) return tapIn(s, randomPlate(), now, { vehicleType: 'car', ev: Math.random() < 0.15 }).state;
-  if (r < 0.48) return tapIn(s, randomPlate(), now, { vehicleType: 'moto' }).state;
-  if (r < 0.75 && parkedVisitors.length) {
-    const pick = parkedVisitors[Math.floor(Math.random() * parkedVisitors.length)];
-    return payAndExit(s, pick.id, ['QRIS', 'E-Money', 'Tunai'][Math.floor(Math.random() * 3)], now).state;
+  if (!s.gate?.aMaintenance) {
+    if (r < 0.32) return tapIn(s, randomPlate(), now, { vehicleType: 'car', ev: Math.random() < 0.15 }).state;
+    if (r < 0.48) return tapIn(s, randomPlate(), now, { vehicleType: 'moto' }).state;
   }
-  if (r < 0.88) {
+  if (!s.gate?.bMaintenance) {
+    if (r < 0.75 && parkedVisitors.length) {
+      const pick = parkedVisitors[Math.floor(Math.random() * parkedVisitors.length)];
+      return payAndExit(s, pick.id, ['QRIS', 'E-Money', 'Tunai'][Math.floor(Math.random() * 3)], now).state;
+    }
+  }
+  if (!s.gate?.aMaintenance && r < 0.88) {
     const outside = s.residents.filter((res) => !s.sessions.some((x) => x.residentId === res.id));
     if (outside.length) return tapIn(s, outside[Math.floor(Math.random() * outside.length)].card, now).state;
   }
-  if (parkedResidents.length) {
+  if (!s.gate?.bMaintenance && parkedResidents.length) {
     const pick = parkedResidents[Math.floor(Math.random() * parkedResidents.length)];
     return payAndExit(s, pick.id, 'Langganan', now).state;
   }

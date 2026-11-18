@@ -27,7 +27,7 @@ function load() {
       const parsed = sanitizeLoadedState(safeJsonParse(raw, null));
       if (parsed && parsed.version === STATE_VERSION && parsed.slots) {
         const expected = computeStateChecksum(parsed);
-        if (parsed.checksum && parsed.checksum !== expected) {
+        if (!parsed.checksum || parsed.checksum !== expected) {
           // Terdeteksi manipulasi manual pada localStorage → reset ke seed aman
           const cleanSeed = createSeed(Date.now());
           cleanSeed.checksum = computeStateChecksum(cleanSeed);
@@ -60,7 +60,20 @@ function attachSync() {
   window.addEventListener('storage', (e) => {
     if (e.key !== STORAGE_KEY || !e.newValue) return;
     const next = sanitizeLoadedState(safeJsonParse(e.newValue, null));
-    if (next?.version === STATE_VERSION) {
+    if (next?.version === STATE_VERSION && next.slots) {
+      const expected = computeStateChecksum(next);
+      if (!next.checksum || next.checksum !== expected) {
+        const cleanSeed = createSeed(Date.now());
+        cleanSeed.checksum = computeStateChecksum(cleanSeed);
+        state = cleanSeed;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanSeed));
+        } catch {
+          /* quota */
+        }
+        emit();
+        return;
+      }
       state = next;
       emit();
     }
@@ -112,7 +125,9 @@ export function run(action, ...args) {
 }
 
 export function resetDemo() {
-  setState(createSeed(Date.now()));
+  const cleanSeed = createSeed(Date.now());
+  cleanSeed.checksum = computeStateChecksum(cleanSeed);
+  setState(cleanSeed);
 }
 
 function subscribe(cb) {

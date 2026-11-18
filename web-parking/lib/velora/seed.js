@@ -105,8 +105,8 @@ export function createSeed(now = Date.now()) {
     });
   };
 
-  // Penghuni yang sedang di rumah (mobil terparkir di slot dedicated)
-  const homeResidents = ['R01', 'R03', 'R04', 'R06', 'R08', 'R09', 'R10', 'R12', 'R14', 'R17'];
+  // Penghuni yang sedang di rumah (mobil terparkir di slot dedicated; R03 & R17 di luar/antrean EV)
+  const homeResidents = ['R01', 'R04', 'R05', 'R06', 'R08', 'R09', 'R10', 'R12', 'R14', 'R15'];
   homeResidents.forEach((rid, i) => {
     const r = residents.find((x) => x.id === rid);
     const v = r.vehicles[0];
@@ -189,14 +189,15 @@ export function createSeed(now = Date.now()) {
   const guestPasses = [
     {
       id: uid('gqr'),
-      code: 'VQR-8821',
+      code: 'VGP-8F4A2C',
       hostId: 'R01',
       hostName: 'Nadia Putri (Tower A • Unit 1204)',
       guestName: 'Bpk. Dimas Pratama',
       guestPhone: '6281234567890',
       plate: 'B 9191 GST',
       slotId: 'B09',
-      validUntil: now + 4 * H,
+      durationHours: 24,
+      validUntil: now + 24 * H,
       createdAt: now - 25 * 60 * 1000,
       status: 'ACTIVE', // ACTIVE | CHECKED_IN | EXPIRED
     },
@@ -240,8 +241,8 @@ export function createSeed(now = Date.now()) {
       id: uid('ntf'),
       at: now - 24 * 60 * 1000,
       level: 'success',
-      title: 'QR Pass Tamu VQR-8821 Siap Digunakan',
-      body: 'Undangan parkir untuk Bpk. Dimas Pratama (B 9191 GST • Slot B09) aktif selama 4 jam.',
+      title: 'QR Pass Tamu VGP-8F4A2C Siap Digunakan',
+      body: 'Undangan parkir untuk Bpk. Dimas Pratama (B 9191 GST • Slot B09) aktif selama 24 jam.',
       read: false,
     },
   ];
@@ -262,7 +263,35 @@ export function createSeed(now = Date.now()) {
       { id: uid('ev'), at: now - 4 * 60 * 1000, level: 'success', text: 'Gate A: B 1029 EVX masuk → diarahkan ke B02 (EV Charger)' },
       { id: uid('ev'), at: now - 9 * 60 * 1000, level: 'info', text: 'Reservasi A19 dikonfirmasi untuk Tamu VIP Unit 2101' },
     ],
-    gate: { a: 'closed', aAt: 0, b: 'closed', bAt: 0, antiPassback: true, lastPlateA: null, lastPlateB: null },
+    gate: {
+      a: 'closed',
+      aAt: 0,
+      b: 'closed',
+      bAt: 0,
+      aMaintenance: false,
+      bMaintenance: false,
+      aMaintenanceReason: null,
+      bMaintenanceReason: null,
+      aManualHold: false,
+      bManualHold: false,
+      antiPassback: true,
+      lastPlateA: null,
+      lastPlateB: null,
+      lastEventA: {
+        plate: 'B 1029 EVX',
+        status: 'GRANTED',
+        reason: 'Gate A entry → diarahkan ke B02 (EV Charger)',
+        at: now - 4 * 60 * 1000,
+        confidence: 99.4,
+      },
+      lastEventB: {
+        plate: 'D 6620 TAM',
+        status: 'PAID',
+        reason: 'Checkout Slot B17 • Lunas Tunai (Rp 14.000)',
+        at: now - 1.3 * H,
+        confidence: 99.4,
+      },
+    },
     env: { temp: 27.4, humidity: 64, co: 12, fan: 'auto', fanOn: false, coSpikeUntil: 0 },
     evQueue: [
       { id: uid('evq'), plate: 'B 88 CLR', model: 'Hyundai Ioniq 5', owner: 'Clara Wijaya (Unit 2101)', requestedPower: '50 kW DC', createdAt: now - 12 * 60 * 1000 },
