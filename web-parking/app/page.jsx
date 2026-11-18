@@ -1,5 +1,7 @@
 'use client';
 import React, { useState, useContext, useEffect } from 'react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft, Monitor, Smartphone, Tablet } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import HeroSection from '../components/HeroSection';
 import LiveStats from '../components/LiveStats';
@@ -39,9 +41,10 @@ function ClassicLayout({ onBackToVelora }) {
       >
         <button
           onClick={onBackToVelora}
+          className="inline-flex items-center gap-2"
           style={{
             background: 'linear-gradient(180deg, #e2bd45, #c9a227)',
-            color: '#fff',
+            color: '#0f172a',
             border: 0,
             padding: '10px 18px',
             borderRadius: 999,
@@ -51,7 +54,8 @@ function ClassicLayout({ onBackToVelora }) {
             cursor: 'pointer',
           }}
         >
-          ✨ Kembali ke Velora Park (New White UI)
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Kembali ke Velora Park (New White UI)</span>
         </button>
       </div>
 
@@ -89,6 +93,7 @@ export default function Home({ initialView = 'landing' }) {
   useEngine();
   const state = useVelora();
   const now = useNow(1000);
+  const shouldReduceMotion = useReducedMotion();
   const [view, setView] = useState(initialView === 'admin' ? 'landing' : initialView);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [deviceMode, setDeviceMode] = useState('auto'); // 'auto' | 'tablet' | 'android' | 'ios'
@@ -109,103 +114,134 @@ export default function Home({ initialView = 'landing' }) {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view') || initialView;
-    if (v === 'admin') {
-      if (getAdminSession()) setView('admin');
-      else setPinModalOpen(true);
-    } else if (v === 'resident' || v === 'landing' || v === 'classic') {
-      setView(v);
-    }
+    const timer = window.setTimeout(() => {
+      if (v === 'admin') {
+        if (getAdminSession()) setView('admin');
+        else setPinModalOpen(true);
+      } else if (v === 'resident' || v === 'landing' || v === 'classic') {
+        setView(v);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialView]);
 
   if (view === 'classic') {
     return (
-      <ParkingProvider>
-        <ClassicLayout onBackToVelora={() => setView('landing')} />
-      </ParkingProvider>
+      <MotionConfig reducedMotion="user">
+        <ParkingProvider>
+          <ClassicLayout onBackToVelora={() => setView('landing')} />
+        </ParkingProvider>
+      </MotionConfig>
     );
   }
 
-  if (!state) return <Loading />;
+  if (!state) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <Loading />
+      </MotionConfig>
+    );
+  }
 
   const content = (
-    <>
-      {view === 'landing' && (
-        <LandingPage
-          state={state}
-          now={now}
-          onSwitchView={handleSwitchView}
-          onOpenClassic={() => setView('classic')}
-        />
-      )}
-      {view === 'resident' && (
-        <ResidentPortal
-          state={state}
-          now={now}
-          onSwitchView={handleSwitchView}
-        />
-      )}
-      {view === 'admin' && (
-        <AdminPortal
-          state={state}
-          now={now}
-          onSwitchView={handleSwitchView}
-        />
-      )}
-    </>
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={view}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+        }
+      >
+        {view === 'landing' && (
+          <LandingPage
+            state={state}
+            now={now}
+            onSwitchView={handleSwitchView}
+            onOpenClassic={() => setView('classic')}
+          />
+        )}
+        {view === 'resident' && (
+          <ResidentPortal
+            state={state}
+            now={now}
+            onSwitchView={handleSwitchView}
+          />
+        )}
+        {view === 'admin' && (
+          <AdminPortal
+            state={state}
+            now={now}
+            onSwitchView={handleSwitchView}
+          />
+        )}
+      </motion.div>
+    </AnimatePresence>
   );
 
+  const deviceOptions = [
+    { id: 'auto', label: 'Laptop/Auto', Icon: Monitor },
+    { id: 'tablet', label: 'Tab/iPad', Icon: Tablet },
+    { id: 'android', label: 'Android', Icon: Smartphone },
+    { id: 'ios', label: 'iOS', Icon: Smartphone },
+  ];
+
   return (
-    <div className="vp-root">
-      {deviceMode === 'auto' ? (
-        content
-      ) : (
-        <div className="vp-frame-stage">
-          <div className={`vp-frame-device ${deviceMode}`}>
-            <div className="vp-frame-notch">
-              <span>9:41</span>
-              <span>
-                {deviceMode === 'ios'
-                  ? '🍎 iOS • iPhone 16 Pro (393px)'
-                  : deviceMode === 'android'
-                  ? '🤖 Android • Pixel / Galaxy (412px)'
-                  : '📟 Tablet • iPad Air (820px)'}
-              </span>
-              <span>5G • 100%</span>
+    <MotionConfig reducedMotion="user">
+      <div className="vp-root">
+        {deviceMode === 'auto' ? (
+          content
+        ) : (
+          <div className="vp-frame-stage">
+            <div className={`vp-frame-device ${deviceMode}`}>
+              <div className="vp-frame-notch">
+                <span>9:41</span>
+                <span>
+                  {deviceMode === 'ios'
+                    ? 'iOS • iPhone 16 Pro (393px)'
+                    : deviceMode === 'android'
+                    ? 'Android • Pixel / Galaxy (412px)'
+                    : 'Tablet • iPad Air (820px)'}
+                </span>
+                <span>5G • 100%</span>
+              </div>
+              {content}
             </div>
-            {content}
           </div>
+        )}
+
+        {/* Floating Device Viewport Switcher (Untuk Demo Multi-Device di Laptop) */}
+        <div className="vp-device-switcher" role="group" aria-label="Pratinjau Responsif Perangkat">
+          <span className="inline-flex items-center gap-1" style={{ padding: '0 6px', opacity: 0.85 }}>
+            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Layar:</span>
+          </span>
+          {deviceOptions.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`inline-flex items-center gap-1 ${deviceMode === id ? 'active' : ''}`}
+              onClick={() => setDeviceMode(id)}
+            >
+              <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
-      )}
 
-      {/* Floating Device Viewport Switcher (Untuk Demo Multi-Device di Laptop) */}
-      <div className="vp-device-switcher" role="group" aria-label="Pratinjau Responsif Perangkat">
-        <span style={{ padding: '0 6px', opacity: 0.8 }}>📱 Layar:</span>
-        {[
-          ['auto', '💻 Laptop/Auto'],
-          ['tablet', '📟 Tab/iPad'],
-          ['android', '🤖 Android'],
-          ['ios', '🍎 iOS'],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={deviceMode === id ? 'active' : ''}
-            onClick={() => setDeviceMode(id)}
-          >
-            {label}
-          </button>
-        ))}
+        <AdminPinGateModal
+          open={pinModalOpen}
+          onSuccess={() => {
+            setPinModalOpen(false);
+            setView('admin');
+          }}
+          onCancel={() => setPinModalOpen(false)}
+        />
+        <Toaster />
       </div>
-
-      <AdminPinGateModal
-        open={pinModalOpen}
-        onSuccess={() => {
-          setPinModalOpen(false);
-          setView('admin');
-        }}
-        onCancel={() => setPinModalOpen(false)}
-      />
-      <Toaster />
-    </div>
+    </MotionConfig>
   );
 }

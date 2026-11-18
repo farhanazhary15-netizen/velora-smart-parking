@@ -1,5 +1,37 @@
 'use client';
 import React, { useState, useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  AlertTriangle,
+  Bell,
+  CalendarCheck,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Compass,
+  CreditCard,
+  Crown,
+  FileText,
+  Home,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Navigation,
+  Plus,
+  QrCode,
+  Receipt,
+  ScanLine,
+  Search,
+  ShieldCheck,
+  Siren,
+  Unlock,
+  User,
+  Wind,
+  X,
+  Zap,
+} from 'lucide-react';
 import { Brand, Modal, Plate, notify, toast } from './ui';
 import BasementMap from './BasementMap';
 import { RadarWidget, PeakOccupancyChart, VehicleSpecShowroom, EvChargingPanel } from './Charts';
@@ -9,9 +41,11 @@ import {
   NotificationCenterModal,
   CardAndValetBentoCard,
   ParkingRulesAndGateModal,
+  QrMatrixSvg,
 } from './SmartServices';
+import { AccessPassCard } from '../ui/access-pass-card';
 import { SLOTS, SLOT_MAP, walkDirections } from '../../lib/velora/layout';
-import { SLOT_STATUS_META, TARIFF } from '../../lib/velora/constants';
+import { TARIFF, PLANS } from '../../lib/velora/constants';
 import {
   setDistance,
   setBollard,
@@ -25,6 +59,9 @@ import {
   resolveIntrusion,
   assignEvFromQueue,
   addEvQueueItem,
+  toggleBlockAccessCard,
+  changeResidentPlan,
+  isSubscriptionActive,
 } from '../../lib/velora/engine';
 import { run } from '../../lib/velora/store';
 import {
@@ -35,19 +72,55 @@ import {
   evOverview,
   duration,
   rupiah,
-  clock,
+  rupiahShort,
 } from '../../lib/velora/selectors';
 
 // ============================================================================
-// RESIDENT / CUSTOMER PORTAL (Mockup 1 — Clean White Luxury Bento Grid)
+// RESIDENT / CUSTOMER PORTAL (Clean White Luxury Bento Grid)
 // ============================================================================
 
+const PLAN_FEATURES = {
+  basic: {
+    badge: 'Hemat',
+    Icon: ShieldCheck,
+    features: [
+      { label: '1 Slot Mobil Bersama (Pool Zone B)', included: true },
+      { label: '1 Akses Motor (Zone C)', included: true },
+      { label: 'Slot Dedicated & Smart Bollard', included: false },
+      { label: 'Prioritas Antrean EV Charging', included: false },
+    ],
+  },
+  premium: {
+    badge: 'Populer',
+    Icon: Crown,
+    features: [
+      { label: '1 Slot Mobil Dedicated (Zone A)', included: true },
+      { label: 'Kontrol Smart Bollard & Anti-Intrusi', included: true },
+      { label: '1 Akses Motor (Zone C)', included: true },
+      { label: 'Prioritas Antrean EV Charging', included: false },
+    ],
+  },
+  ev: {
+    badge: 'EV Ready',
+    Icon: Zap,
+    features: [
+      { label: '1 Slot Mobil Dedicated + Smart Bollard', included: true },
+      { label: 'Prioritas Antrean EV Charger (B01–B04)', included: true },
+      { label: 'Monitoring SoC % & Alert Idle Fee', included: true },
+      { label: '1 Akses Motor (Zone C)', included: true },
+    ],
+  },
+};
+
 export default function ResidentPortal({ state, now, onSwitchView }) {
-  const currentNow = now || state.lastTickAt || Date.now();
+  const currentNow = now || state.lastTickAt || state.createdAt || 0;
+  const shouldReduceMotion = useReducedMotion();
+
   const [activeTab, setActiveTab] = useState('dashboard');
   const [zoneFilter, setZoneFilter] = useState('A');
-  const [selectedResidentId, setSelectedResidentId] = useState('R01'); // Default: Nadia Putri (B 1240 VLR • Slot A17)
+  const [selectedResidentId, setSelectedResidentId] = useState('R01');
   const [selectedSlotId, setSelectedSlotId] = useState('A17');
+  const [sensorInspected, setSensorInspected] = useState(false);
   const [showWalkRoute, setShowWalkRoute] = useState(false);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [exitModalOpen, setExitModalOpen] = useState(false);
@@ -57,10 +130,10 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
 
-  // Form state untuk Booking Slot
+  // Form state untuk Booking Slot (valid Indonesian plate format)
   const [bookForm, setBookForm] = useState({
     slotId: 'A20',
-    plate: 'B 8899 GUEST',
+    plate: 'B 8899 GST',
     name: 'Tamu Penghuni',
     hours: 2,
   });
@@ -70,12 +143,12 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
     [state.residents, selectedResidentId]
   );
 
-  // Sesi parkir milik penghuni yang sedang aktif (atau kendaraan di slot yang sedang dipilih)
+  // Sesi parkir milik penghuni aktif (atau kendaraan di slot yang sedang dipilih)
   const mySession = useMemo(() => {
     const byRes = state.sessions.find((s) => s.residentId === activeResident?.id && s.phase !== 'departing');
     if (byRes) return byRes;
     const bySlot = state.sessions.find((s) => s.slotId === selectedSlotId && s.phase !== 'departing');
-    return bySlot || state.sessions[0] || null;
+    return bySlot || null;
   }, [state.sessions, activeResident, selectedSlotId]);
 
   const currentSlot = useMemo(
@@ -96,10 +169,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
     [state, mySession, currentNow]
   );
 
-  // Cari apakah ada slot yang sedang mengalami pelanggaran Salah Slot (Wrong-Slot Intrusion)
   const activeIntrusionSlot = useMemo(
-    () =>
-      SLOTS.map((g) => slotView(state, g.id, currentNow)).find((v) => v.intrusion) || null,
+    () => SLOTS.map((g) => slotView(state, g.id, currentNow)).find((v) => v.intrusion) || null,
     [state, currentNow]
   );
 
@@ -109,30 +180,87 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
     return g ? walkDirections(g) : null;
   }, [mySession, currentSlot.id]);
 
-  // Saat ganti profil penghuni di pojok kanan atas, otomatis sorot slot miliknya
-  const handleResidentChange = (rid) => {
-    setSelectedResidentId(rid);
-    const r = state.residents.find((x) => x.id === rid);
-    if (r?.assignedSlot) {
-      setSelectedSlotId(r.assignedSlot);
-    }
-  };
+  // Dynamic Interactive 4-Step Stepper Computation
+  const isResidentSubActive = isSubscriptionActive(activeResident, currentNow);
+  const accessCardStatus = activeResident?.cardBlocked
+    ? 'BLOCKED'
+    : isResidentSubActive
+    ? 'ACTIVE'
+    : 'EXPIRED';
 
-  // Pencarian cepat "Find My Vehicle" berdasarkan plat nomor
-  const handleFindVehicle = (e) => {
-    e.preventDefault();
-    const q = findQuery.trim().toLowerCase().replace(/\s+/g, '');
-    if (!q) return;
-    const found = state.sessions.find((s) => s.plate.toLowerCase().replace(/\s+/g, '').includes(q));
-    if (found) {
-      setSelectedSlotId(found.slotId);
-      setZoneFilter('all');
-      setShowWalkRoute(true);
-      toast(`Kendaraan ${found.plate} ditemukan di Slot ${found.slotId}! Rute dari Lift ditampilkan.`, 'success');
-    } else {
-      toast(`Plat "${findQuery}" tidak ditemukan di dalam basement saat ini.`, 'warn');
-    }
-  };
+  const hasConfirmedBooking = useMemo(
+    () =>
+      Boolean(currentSlot.booking) ||
+      (state.bookings || []).some(
+        (b) => b.status === 'confirmed' && b.slotId === currentSlot.id
+      ),
+    [currentSlot.booking, currentSlot.id, state.bookings]
+  );
+
+  const hasParkedSession = Boolean(mySession && mySession.phase !== 'departing');
+  const hasBollardOrBooking = Boolean(
+    (currentSlot.hasBollard && currentSlot.bollard === 'up') || hasConfirmedBooking
+  );
+  const hasCheckedSlot = Boolean(sensorInspected || currentSlot.id);
+
+  const activeFlowStep = hasParkedSession
+    ? 4
+    : hasBollardOrBooking
+    ? 3
+    : hasCheckedSlot
+    ? 2
+    : 1;
+
+  const flowSteps = [
+    {
+      num: 1,
+      title: `Select Zone (${zoneFilter === 'all' ? 'All B1' : `Zone ${zoneFilter}`})`,
+      state: activeFlowStep > 1 ? 'done' : 'active',
+      onClick: () => {
+        setZoneFilter((z) => (z === 'A' ? 'B' : z === 'B' ? 'C' : z === 'C' ? 'all' : 'A'));
+      },
+    },
+    {
+      num: 2,
+      title: `Check Sensor (${currentSlot.id}: ${currentSlot.status === 'FAULT' ? 'ERR' : `${currentSlot.distance} cm`})`,
+      state: activeFlowStep > 2 ? 'done' : activeFlowStep === 2 ? 'active' : 'pending',
+      onClick: () => {
+        setSensorInspected(true);
+        document.getElementById('res-radar-section')?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'center' });
+      },
+    },
+    {
+      num: 3,
+      title:
+        currentSlot.hasBollard && currentSlot.bollard === 'up'
+          ? `Bollard ${currentSlot.id} Locked`
+          : hasConfirmedBooking
+          ? `Slot ${currentSlot.id} Reserved`
+          : 'Lock / Book Slot',
+      state: activeFlowStep > 3 ? 'done' : activeFlowStep === 3 ? 'active' : 'pending',
+      onClick: () => {
+        if (currentSlot.hasBollard) {
+          document.getElementById('res-bollard-section')?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'center' });
+        } else {
+          setBookingModalOpen(true);
+        }
+      },
+    },
+    {
+      num: 4,
+      title: hasParkedSession
+        ? `Parked (${mySession.slotId} • ${duration(currentNow - mySession.entryAt)})`
+        : 'Park & Checkout',
+      state: activeFlowStep === 4 ? 'active' : 'pending',
+      onClick: () => {
+        if (hasParkedSession) {
+          setExitModalOpen(true);
+        } else {
+          document.getElementById('res-parked-section')?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'center' });
+        }
+      },
+    },
+  ];
 
   // Bookable slots (bukan dedicated penghuni & kosong)
   const bookableSlots = useMemo(
@@ -146,58 +274,154 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
     [state.slots]
   );
 
+  // Transparent Reservation Price Preview Calculation
+  const reservationPreview = useMemo(() => {
+    const geo = SLOT_MAP[bookForm.slotId] || SLOT_MAP.A20;
+    const vehicleKind = geo?.kind === 'moto' ? 'moto' : 'car';
+    const rate = TARIFF[vehicleKind];
+    const hours = Math.max(1, Number(bookForm.hours || 1));
+    const rawParking = rate.first + (hours - 1) * rate.next;
+    const estParking = Math.min(rawParking, rate.dailyMax * Math.ceil(hours / 24));
+    return {
+      vehicleLabel: vehicleKind === 'moto' ? 'Motor' : 'Mobil',
+      firstRate: rate.first,
+      nextRate: rate.next,
+      dailyMax: rate.dailyMax,
+      hours,
+      bookingFee: TARIFF.bookingFee,
+      estParking,
+      estTotal: TARIFF.bookingFee + estParking,
+    };
+  }, [bookForm.slotId, bookForm.hours]);
+
+  const handleResidentChange = (rid) => {
+    setSelectedResidentId(rid);
+    const r = state.residents.find((x) => x.id === rid);
+    if (r?.assignedSlot) {
+      setSelectedSlotId(r.assignedSlot);
+    }
+  };
+
+  const handleFindVehicle = (e) => {
+    e.preventDefault();
+    const q = findQuery.trim().toLowerCase().replace(/\s+/g, '');
+    if (!q) return;
+    const found = state.sessions.find((s) => s.plate.toLowerCase().replace(/\s+/g, '').includes(q));
+    if (found) {
+      setSelectedSlotId(found.slotId);
+      setZoneFilter('all');
+      setShowWalkRoute(true);
+      toast(`Kendaraan ${found.plate} ditemukan di Slot ${found.slotId}. Rute dari Lift ditampilkan.`, 'success');
+    } else {
+      toast(`Plat "${findQuery}" tidak ditemukan di dalam basement saat ini.`, 'warn');
+    }
+  };
+
+  const pillNavItems = [
+    { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
+    { id: 'rules', label: 'Ketentuan & Gate', Icon: FileText },
+    { id: 'qrwa', label: 'QR Tamu WA', Icon: QrCode },
+    { id: 'receipts', label: 'E-Receipt', Icon: Receipt },
+    { id: 'reservation', label: 'Reservation', Icon: CalendarCheck },
+    { id: 'find', label: 'Find My Vehicle', Icon: Compass },
+  ];
+
+  const handlePillKeyDown = (e, currentIdx) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    let nextIdx = currentIdx;
+    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % pillNavItems.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + pillNavItems.length) % pillNavItems.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = pillNavItems.length - 1;
+    const nextItem = pillNavItems[nextIdx];
+    setActiveTab(nextItem.id);
+    document.getElementById(`res-tab-${nextItem.id}`)?.focus();
+  };
+
   return (
     <div className="vp-root">
       {/* ==================== TOP FLOATING PILL NAVBAR ==================== */}
       <header className="vp-topbar">
         <Brand sub="Velora Residence • Basement B1" />
 
-        <nav className="vp-pillnav" aria-label="Menu Portal Penghuni">
-          {[
-            ['dashboard', 'Dashboard'],
-            ['rules', '📋 Ketentuan & Gate'],
-            ['qrwa', '📲 QR Tamu WA'],
-            ['receipts', '🧾 E-Receipt'],
-            ['reservation', 'Reservation'],
-            ['find', '🧭 Find My Vehicle'],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              className={activeTab === id ? 'active' : ''}
-              onClick={() => {
-                setActiveTab(id);
-                if (id === 'find') {
-                  setZoneFilter('all');
-                  setShowWalkRoute(true);
-                }
-                if (id === 'rules') setRulesModalOpen(true);
-                if (id === 'reservation') setBookingModalOpen(true);
-                if (id === 'qrwa') setQrModalOpen(true);
-                if (id === 'receipts') setReceiptModalOpen(true);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <nav className="vp-pillnav" role="tablist" aria-label="Menu Portal Penghuni">
+          {pillNavItems.map(({ id, label, Icon }, idx) => {
+            const isSelected = activeTab === id;
+            return (
+              <button
+                key={id}
+                id={`res-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                tabIndex={isSelected ? 0 : -1}
+                onKeyDown={(e) => handlePillKeyDown(e, idx)}
+                className={isSelected ? 'active' : ''}
+                style={{
+                  position: 'relative',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  minHeight: 44,
+                  background: isSelected ? 'transparent' : undefined,
+                }}
+                onClick={() => {
+                  setActiveTab(id);
+                  if (id === 'find') {
+                    setZoneFilter('all');
+                    setShowWalkRoute(true);
+                  }
+                  if (id === 'rules') setRulesModalOpen(true);
+                  if (id === 'reservation') setBookingModalOpen(true);
+                  if (id === 'qrwa') setQrModalOpen(true);
+                  if (id === 'receipts') setReceiptModalOpen(true);
+                }}
+              >
+                {isSelected && (
+                  <motion.span
+                    layoutId={shouldReduceMotion ? undefined : 'residentTabIndicator'}
+                    aria-hidden="true"
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 420, damping: 34 }
+                    }
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 999,
+                      background: '#eef0f3',
+                      zIndex: 0,
+                    }}
+                  />
+                )}
+                <Icon className="h-3.5 w-3.5 shrink-0" style={{ position: 'relative', zIndex: 1 }} aria-hidden="true" />
+                <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="vp-userpill">
+        <div className="vp-userpill flex-wrap max-w-full">
           {/* Tombol Lonceng Notifikasi Real-Time */}
           <button
             type="button"
-            className="vp-btn sm"
+            className="vp-btn sm min-h-[44px] min-w-[44px]"
             style={{ position: 'relative', padding: '6px 10px' }}
             onClick={() => setNotifModalOpen(true)}
+            aria-label={`Buka Pusat Notifikasi (${unreadNotifCount} belum dibaca)`}
             title="Buka Pusat Notifikasi"
           >
-            🔔
+            <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
             {unreadNotifCount > 0 && (
               <span
+                className="vp-num"
                 style={{
                   position: 'absolute',
                   top: -4,
                   right: -4,
-                  background: '#e5484d',
+                  background: '#dc2626',
                   color: '#fff',
                   fontSize: 10,
                   fontWeight: 800,
@@ -211,16 +435,25 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
           </button>
 
           <div className="vp-seg" style={{ background: 'transparent', padding: 0 }}>
-            <button className="active" style={{ padding: '6px 12px', fontSize: 12.5 }}>
-              [Customer View]
+            <button
+              type="button"
+              className="active min-h-[44px] inline-flex items-center gap-1.5"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+            >
+              <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Customer View</span>
             </button>
             <button
+              type="button"
+              className="min-h-[44px] inline-flex items-center gap-1.5"
               style={{ padding: '6px 12px', fontSize: 12.5 }}
-              onClick={() => onSwitchView && onSwitchView('admin')}
+              onClick={() => onSwitchView?.('admin')}
             >
-              [Admin Control]
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Admin Control</span>
             </button>
           </div>
+
           <div className="vp-avatar">
             {activeResident?.name
               .split(' ')
@@ -238,6 +471,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               fontWeight: 600,
               fontSize: 12.5,
               paddingRight: 6,
+              minHeight: 44,
               cursor: 'pointer',
               outline: 'none',
             }}
@@ -251,53 +485,73 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         </div>
       </header>
 
-      {/* ==================== INTERACTIVE STEPPER BAR ==================== */}
-      <div className="vp-stepper">
-        <span className="vp-step done">
-          <span className="n">1</span> Step 1: Select Zone ({zoneFilter === 'all' ? 'All B1' : `Zone ${zoneFilter}`})
-        </span>
-        <span>→</span>
-        <span className="vp-step active">
-          <span className="n">2</span> Step 2: Check Ultrasonic Sensor (Slot {currentSlot.id}: {currentSlot.distance} cm)
-        </span>
-        <span>→</span>
-        <span className="vp-step">
-          <span className="n">3</span> Step 3: Lock / Book Slot
-        </span>
-        <span>→</span>
-        <span className="vp-step">
-          <span className="n">4</span> Step 4: Park &amp; Monitor Timer
-        </span>
-      </div>
+      {/* ==================== DYNAMIC INTERACTIVE 4-STEP STEPPER BAR ==================== */}
+      <nav className="vp-stepper" aria-label="Alur Penggunaan Parkir Pintar">
+        {flowSteps.map((step, idx) => {
+          const isDone = step.state === 'done';
+          const isActive = step.state === 'active';
+          return (
+            <React.Fragment key={step.num}>
+              <button
+                type="button"
+                onClick={step.onClick}
+                aria-current={isActive ? 'step' : undefined}
+                className={`vp-step ${isDone ? 'done' : isActive ? 'active' : ''}`}
+                style={{
+                  border: isActive ? '1px solid rgba(201, 162, 39, 0.45)' : '1px solid transparent',
+                  background: isActive ? '#fff' : 'transparent',
+                  minHeight: 44,
+                }}
+              >
+                <span className="n vp-num">
+                  {isDone ? <Check className="h-3 w-3" aria-hidden="true" /> : step.num}
+                </span>
+                <span className="vp-num">
+                  Step {step.num}: {step.title}
+                </span>
+              </button>
+              {idx < flowSteps.length - 1 && (
+                <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+              )}
+            </React.Fragment>
+          );
+        })}
+      </nav>
 
       {/* ==================== MAIN BENTO GRID ==================== */}
       <main className="vp-page">
-        {/* Alert Banner Deteksi Salah Slot (Wrong-Slot Intrusion Alert) */}
+        {/* Alert Banner Deteksi Salah Slot */}
         {activeIntrusionSlot && (
-          <div className="vp-alert-box danger" style={{ marginBottom: 14, alignItems: 'center' }}>
-            <div style={{ flex: 1 }}>
-              <b>🚨 WRONG-SLOT INTRUSION ALERT (SLOT {activeIntrusionSlot.id}):</b>{' '}
-              Slot Dedicated milik <b>{activeIntrusionSlot.assigned?.name} ({activeIntrusionSlot.assigned?.unit})</b> terdeteksi ditempati oleh kendaraan tidak berhak (<b>{activeIntrusionSlot.session?.plate || 'Tanpa Izin'}</b>)!
+          <div className="vp-alert-box danger flex-wrap" style={{ marginBottom: 14, alignItems: 'center' }}>
+            <div className="inline-flex items-start gap-2.5 flex-1 min-w-0">
+              <Siren className="h-5 w-5 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+              <div>
+                <b>WRONG-SLOT INTRUSION ALERT (SLOT {activeIntrusionSlot.id}):</b>{' '}
+                Slot Dedicated milik <b>{activeIntrusionSlot.assigned?.name} ({activeIntrusionSlot.assigned?.unit})</b> terdeteksi ditempati oleh kendaraan tidak berhak (<b>{activeIntrusionSlot.session?.plate || 'Tanpa Izin'}</b>)!
+              </div>
             </div>
             <button
-              className="vp-btn sm dark"
+              type="button"
+              className="vp-btn sm dark min-h-[44px]"
               onClick={() => {
                 setSelectedSlotId(activeIntrusionSlot.id);
                 notify(run(resolveIntrusion, activeIntrusionSlot.id, currentNow));
               }}
             >
-              👮 Tegur &amp; Pindahkan ke Zona Tamu
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Tegur &amp; Pindahkan ke Zona Tamu</span>
             </button>
           </div>
         )}
 
-        {/* Alert Banner jika ada kendaraan terlalu mepet dinding (<25 cm) */}
+        {/* Alert Banner jika kendaraan terlalu mepet dinding (<25 cm) */}
         {currentSlot.status === 'TOO_CLOSE' && (
           <div className="vp-alert-box danger" style={{ marginBottom: 16 }}>
-            <b>⚠️ PERINGATAN SENSOR ULTRASONIK (SLOT {currentSlot.id}):</b>
-            <span>
-              Jarak bumper belakang kendaraan tinggal <b>{currentSlot.distance} cm</b> dari dinding basement! Harap majukan sedikit kendaraan Anda agar aman dari benturan.
-            </span>
+            <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+            <div>
+              <b>PERINGATAN SENSOR ULTRASONIK (SLOT {currentSlot.id}):</b>{' '}
+              Jarak bumper belakang kendaraan tinggal <b className="vp-num">{currentSlot.distance} cm</b> dari dinding basement! Harap majukan sedikit kendaraan Anda agar aman dari benturan.
+            </div>
           </div>
         )}
 
@@ -305,13 +559,133 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
           {/* ==================== KOLOM KIRI ==================== */}
           <div className="vp-col">
             {/* 1. Live Ultrasonic Distance Radar */}
-            <RadarWidget
-              slot={currentSlot}
-              onChangeDistance={(id, cm) => run(setDistance, id, cm, currentNow)}
+            <div id="res-radar-section">
+              <RadarWidget
+                slot={currentSlot}
+                onChangeDistance={(id, cm) => {
+                  setSensorInspected(true);
+                  run(setDistance, id, cm, currentNow);
+                }}
+              />
+            </div>
+
+            {/* 2. 3D Flip Digital Access Pass Card */}
+            <AccessPassCard
+              residentName={activeResident?.name || 'Penghuni'}
+              unit={activeResident?.unit || 'Velora Residence'}
+              cardId={activeResident?.card || 'VP-01A'}
+              plates={activeResident?.vehicles || []}
+              tier={activeResident?.plan || 'basic'}
+              status={accessCardStatus}
+              slotId={activeResident?.assignedSlot}
+              validUntil={activeResident?.subscriptionUntil}
+              now={currentNow}
+              qrSlot={
+                <QrMatrixSvg
+                  value={`${activeResident?.card || 'VP-01A'}:${activeResident?.id || 'R01'}:${activeResident?.plan || 'basic'}`}
+                  size={84}
+                />
+              }
+              onToggleBlock={() =>
+                notify(
+                  run(
+                    toggleBlockAccessCard,
+                    activeResident?.id,
+                    'Kartu Hilang Dilaporkan dari App',
+                    currentNow
+                  )
+                )
+              }
+              onSimulateTapIn={() => notify(run(tapIn, activeResident?.card, currentNow))}
             />
 
-            {/* 2. Current Parked Card (Timer, Plat, Slot, Extend, Checkout) */}
+            {/* 3. Paket Langganan & Tier Upgrade Simulator */}
             <div className="vp-card">
+              <div className="vp-card-head" style={{ marginBottom: 10 }}>
+                <div>
+                  <h3 className="vp-card-title">Paket Langganan Penghuni</h3>
+                  <p className="vp-card-sub">
+                    Simulasi upgrade atau perpanjangan paket kartu {activeResident?.card}
+                  </p>
+                </div>
+                <span className={`vp-chip ${isResidentSubActive ? 'free' : 'danger'}`}>
+                  {isResidentSubActive ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isResidentSubActive ? 'ACTIVE' : 'EXPIRED'}</span>
+                </span>
+              </div>
+
+              <div className="vp-stack" style={{ gap: 10 }}>
+                {(['basic', 'premium', 'ev']).map((planKey) => {
+                  const planObj = PLANS[planKey];
+                  const meta = PLAN_FEATURES[planKey];
+                  const PlanIcon = meta.Icon;
+                  const isCurrent = activeResident?.plan === planKey;
+                  return (
+                    <div
+                      key={planKey}
+                      className={`rounded-2xl border p-3 transition-colors ${
+                        isCurrent
+                          ? 'border-[#C9A227] bg-[#fffbeb]'
+                          : 'border-slate-200 bg-slate-50/70'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[#E2BD45]">
+                            <PlanIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {planObj.name}
+                            </div>
+                            <div className="text-[11px] font-bold text-amber-800 vp-num">
+                              {rupiahShort(planObj.price)} / bln ({rupiah(planObj.price)})
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`vp-chip ${isCurrent ? 'occupied' : ''}`} style={{ fontSize: 10 }}>
+                          {isCurrent ? 'Paket Aktif' : meta.badge}
+                        </span>
+                      </div>
+
+                      <ul className="flex flex-col gap-1 text-[11.5px] text-slate-700 mb-2.5">
+                        {meta.features.map((feat, idx) => (
+                          <li key={idx} className="flex items-center gap-1.5">
+                            {feat.included ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <X className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                            )}
+                            <span className={feat.included ? 'text-slate-800' : 'text-slate-400 line-through'}>
+                              {feat.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <button
+                        type="button"
+                        className={`vp-btn sm block min-h-[44px] ${isCurrent ? 'dark' : 'gold'}`}
+                        onClick={() =>
+                          notify(run(changeResidentPlan, activeResident?.id, planKey, currentNow))
+                        }
+                      >
+                        {isCurrent
+                          ? `Perpanjang ${planObj.name} (+30 Hari)`
+                          : `Pilih ${planObj.name} (${rupiahShort(planObj.price)})`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4. Current Parked Card */}
+            <div id="res-parked-section" className="vp-card">
               <div className="vp-card-head" style={{ marginBottom: 8 }}>
                 <div>
                   <h3 className="vp-card-title">Current Parked</h3>
@@ -325,11 +699,14 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 </div>
                 {mySession && (
                   <span className={`vp-chip ${mySession.kind === 'resident' ? 'occupied' : 'free'}`}>
-                    {mySession.phase === 'arriving'
-                      ? 'Menuju Slot…'
-                      : mySession.phase === 'departing'
-                      ? 'Menuju Gate B…'
-                      : 'Terparkir'}
+                    <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      {mySession.phase === 'arriving'
+                        ? 'Menuju Slot…'
+                        : mySession.phase === 'departing'
+                        ? 'Menuju Gate B…'
+                        : 'Terparkir'}
+                    </span>
                   </span>
                 )}
               </div>
@@ -338,7 +715,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 <>
                   <div className="vp-kv">
                     <span className="vp-muted">Duration:</span>
-                    <b style={{ fontSize: 18 }}>{duration(currentNow - mySession.entryAt)}</b>
+                    <b className="vp-num" style={{ fontSize: 18 }}>{duration(currentNow - mySession.entryAt)}</b>
                   </div>
                   <div className="vp-kv">
                     <span className="vp-muted">Plate:</span>
@@ -350,16 +727,17 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   </div>
                   <div className="vp-kv">
                     <span className="vp-muted">Slot:</span>
-                    <b style={{ fontSize: 16, color: '#8a6d0b' }}>{mySession.slotId}</b>
+                    <b className="vp-num" style={{ fontSize: 16, color: '#8a6d0b' }}>{mySession.slotId}</b>
                   </div>
                   <div className="vp-kv">
                     <span className="vp-muted">Tarif Berjalan:</span>
-                    <b>{myBill?.fee === 0 ? `Gratis (${myBill.reason})` : rupiah(myBill?.fee)}</b>
+                    <b className="vp-num">{myBill?.fee === 0 ? `Gratis (${myBill.reason})` : rupiah(myBill?.fee)}</b>
                   </div>
 
                   <div className="vp-row wrap" style={{ marginTop: 14, gap: 8 }}>
                     <button
-                      className="vp-btn sm"
+                      type="button"
+                      className="vp-btn sm min-h-[44px]"
                       style={{ flex: 1 }}
                       onClick={() => {
                         setSelectedSlotId(mySession.slotId);
@@ -367,22 +745,27 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                         setShowWalkRoute((v) => !v);
                       }}
                     >
-                      🧭 {showWalkRoute ? 'Sembunyikan Rute' : 'Rute dari Lift'}
+                      <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{showWalkRoute ? 'Sembunyikan Rute' : 'Rute dari Lift'}</span>
                     </button>
                     <button
-                      className="vp-btn sm gold"
+                      type="button"
+                      className="vp-btn sm gold min-h-[44px]"
                       style={{ flex: 1 }}
                       onClick={() => notify(run(extendSession, mySession.id, 1, 'QRIS', currentNow))}
                     >
-                      ⏱️ +1 Jam Extend
+                      <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>+1 Jam Extend</span>
                     </button>
                   </div>
                   <button
-                    className="vp-btn dark block"
+                    type="button"
+                    className="vp-btn dark block min-h-[44px]"
                     style={{ marginTop: 8 }}
                     onClick={() => setExitModalOpen(true)}
                   >
-                    🚗 Checkout / Keluar dari Basement (Gate B)
+                    <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Checkout / Keluar dari Basement (Gate B)</span>
                   </button>
                 </>
               ) : (
@@ -391,16 +774,18 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                     Kendaraan {activeResident?.name} sedang berada di luar gedung.
                   </p>
                   <button
-                    className="vp-btn gold block"
+                    type="button"
+                    className="vp-btn gold block min-h-[44px]"
                     onClick={() => notify(run(tapIn, activeResident?.card, currentNow))}
                   >
-                    📲 Simulasikan Masuk Gate A ({activeResident?.vehicles[0]?.plate})
+                    <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Simulasikan Masuk Gate A ({activeResident?.vehicles[0]?.plate})</span>
                   </button>
                 </div>
               )}
             </div>
 
-            {/* 3. Kartu Keamanan Kartu Akses (Blokir Kartu Hilang), VIP Valet, QR WA, & E-Receipt */}
+            {/* 5. Kartu Keamanan Kartu & VIP Valet Service */}
             <CardAndValetBentoCard
               state={state}
               activeResident={activeResident}
@@ -413,7 +798,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               }}
             />
 
-            {/* 4. Basement Environment & EV Telemetry */}
+            {/* 6. Basement Environment */}
             <div className="vp-card">
               <div className="vp-card-head" style={{ marginBottom: 10 }}>
                 <div>
@@ -421,25 +806,26 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   <p className="vp-card-sub">Kualitas udara, suhu, &amp; stasiun EV</p>
                 </div>
                 <span className={`vp-chip ${state.env.co > 35 ? 'warn' : 'free'}`}>
-                  {state.env.co > 35 ? 'Exhaust Fan ON' : 'Udara Bersih'}
+                  <Wind className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{state.env.co > 35 ? 'Exhaust Fan ON' : 'Udara Bersih'}</span>
                 </span>
               </div>
               <div className="vp-env">
                 <div>
                   <div className="vp-tiny vp-muted">Suhu Basement</div>
-                  <div className="v">{state.env.temp}°C</div>
+                  <div className="v vp-num">{state.env.temp}°C</div>
                 </div>
                 <div>
                   <div className="vp-tiny vp-muted">Kelembapan</div>
-                  <div className="v">{state.env.humidity}%</div>
+                  <div className="v vp-num">{state.env.humidity}%</div>
                 </div>
                 <div>
                   <div className="vp-tiny vp-muted">Kadar CO Asap</div>
-                  <div className="v">{state.env.co} ppm</div>
+                  <div className="v vp-num">{state.env.co} ppm</div>
                 </div>
                 <div>
                   <div className="vp-tiny vp-muted">Mobil Kosong</div>
-                  <div className="v" style={{ color: '#059669' }}>
+                  <div className="v vp-num" style={{ color: '#047857' }}>
                     {occ.car.free}/{occ.car.total}
                   </div>
                 </div>
@@ -463,16 +849,19 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   flexWrap: 'wrap',
                 }}
               >
-                <div className="vp-row wrap" style={{ gap: 8, flex: 1 }}>
-                  <span className="vp-small vp-bold">🔎 Cari Posisi Kendaraan:</span>
+                <div className="vp-row wrap" style={{ gap: 8, flex: '1 1 240px', minWidth: 0 }}>
+                  <span className="vp-small vp-bold inline-flex items-center gap-1.5">
+                    <Search className="h-3.5 w-3.5 text-slate-600 shrink-0" aria-hidden="true" />
+                    <span>Cari Posisi Kendaraan:</span>
+                  </span>
                   <input
                     className="vp-input"
-                    style={{ maxWidth: 210, padding: '6px 12px', fontSize: 13 }}
+                    style={{ flex: '1 1 160px', minWidth: 0, maxWidth: '100%', padding: '6px 12px', fontSize: 13 }}
                     placeholder="Ketik Plat (mis. B 1240 VLR)…"
                     value={findQuery}
                     onChange={(e) => setFindQuery(e.target.value)}
                   />
-                  <button type="submit" className="vp-btn sm dark">
+                  <button type="submit" className="vp-btn sm dark min-h-[44px]">
                     Cari &amp; Tunjukkan Arah
                   </button>
                 </div>
@@ -480,17 +869,18 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 <div className="vp-row wrap" style={{ gap: 8 }}>
                   <button
                     type="button"
-                    className={`vp-btn sm ${showWalkRoute ? 'green' : ''}`}
+                    className={`vp-btn sm min-h-[44px] ${showWalkRoute ? 'green' : ''}`}
                     onClick={() => {
                       if (!showWalkRoute) setZoneFilter('all');
                       setShowWalkRoute((v) => !v);
                     }}
                   >
-                    🚶 {showWalkRoute ? 'Rute Lift Aktif' : 'Rute dari Lift'}
+                    <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{showWalkRoute ? 'Rute Lift Aktif' : 'Rute dari Lift'}</span>
                   </button>
                   <button
                     type="button"
-                    className="vp-btn sm"
+                    className="vp-btn sm min-h-[44px]"
                     onClick={() => {
                       const res = run(simulateIntrusion, currentSlot.id, currentNow);
                       notify(res);
@@ -501,11 +891,12 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                     }}
                     title="Simulasikan mobil tamu menyerobot slot dedicated penghuni"
                   >
-                    🚨 Uji Deteksi Salah Slot
+                    <Siren className="h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
+                    <span>Uji Deteksi Salah Slot</span>
                   </button>
                   <button
                     type="button"
-                    className="vp-btn sm"
+                    className="vp-btn sm min-h-[44px]"
                     onClick={() =>
                       notify(
                         run(tapIn, `B ${1000 + Math.floor(Math.random() * 8999)} VLR`, currentNow, {
@@ -514,7 +905,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       )
                     }
                   >
-                    + Tamu Masuk
+                    <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Tamu Masuk</span>
                   </button>
                 </div>
               </form>
@@ -524,18 +916,22 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 state={state}
                 now={currentNow}
                 selectedSlot={currentSlot.id}
-                onSelectSlot={(id) => setSelectedSlotId(id)}
+                onSelectSlot={(id) => {
+                  setSelectedSlotId(id);
+                  setSensorInspected(true);
+                }}
                 zoneFilter={zoneFilter}
                 onZoneChange={setZoneFilter}
                 walkSlotId={showWalkRoute ? currentSlot.id : null}
               />
 
-              {/* Kotak Petunjuk Arah Jalan Kaki dari Lift (muncul saat Find My Vehicle aktif) */}
+              {/* Kotak Petunjuk Arah Jalan Kaki dari Lift */}
               {showWalkRoute && walkInfo && (
                 <div className="vp-alert-box success" style={{ marginTop: 14 }}>
+                  <Compass className="h-5 w-5 shrink-0 mt-0.5 text-emerald-800" aria-hidden="true" />
                   <div style={{ flex: 1 }}>
-                    <div className="vp-bold" style={{ marginBottom: 4 }}>
-                      🧭 Panduan Jalan Kaki dari Lift Lobby B1 → Slot {currentSlot.id} (Estimasi {walkInfo.meters} meter • ~{Math.max(1, Math.round(walkInfo.meters / 45))} menit)
+                    <div className="vp-bold vp-num" style={{ marginBottom: 4 }}>
+                      Panduan Jalan Kaki dari Lift Lobby B1 ke Slot {currentSlot.id} (Estimasi {walkInfo.meters} meter • ~{Math.max(1, Math.round(walkInfo.meters / 45))} menit)
                     </div>
                     <ol style={{ margin: '4px 0 0 18px', padding: 0, fontSize: 12.5 }}>
                       {walkInfo.steps.map((st, i) => (
@@ -547,7 +943,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               )}
             </div>
 
-            {/* Smart EV Charging Queue & Billing kWh (Khusus Slot B01–B04) */}
+            {/* Smart EV Charging Queue & Billing kWh (B01–B04) */}
             <EvChargingPanel
               evData={evData}
               onSelectSlot={(id) => {
@@ -581,7 +977,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
 
           {/* ==================== KOLOM KANAN ==================== */}
           <div className="vp-col">
-            {/* 1. Vehicle & Live Camera Inspector + Spesifikasi Lengkap + Tombol Keluar/Masuk */}
+            {/* 1. Vehicle & Live Camera Inspector */}
             <VehicleSpecShowroom
               slot={currentSlot}
               now={currentNow}
@@ -596,8 +992,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               }}
             />
 
-            {/* 2. Smart Slot Bollard Lock (Persis Mockup 1) */}
-            <div className="vp-card">
+            {/* 2. Smart Slot Bollard Lock */}
+            <div id="res-bollard-section" className="vp-card">
               <div className="vp-card-head" style={{ marginBottom: 8 }}>
                 <div>
                   <h3 className="vp-card-title">Smart Slot Bollard Lock</h3>
@@ -607,7 +1003,12 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 </div>
                 {currentSlot.hasBollard ? (
                   <span className={`vp-chip ${currentSlot.bollard === 'up' ? 'occupied' : 'free'}`}>
-                    {currentSlot.bollard === 'up' ? '🔒 Locked (Up)' : '🔓 Unlocked (Down)'}
+                    {currentSlot.bollard === 'up' ? (
+                      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Unlock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{currentSlot.bollard === 'up' ? 'Locked (Up)' : 'Unlocked (Down)'}</span>
                   </span>
                 ) : (
                   <span className="vp-chip">Reguler (Non-Bollard)</span>
@@ -621,22 +1022,26 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   </p>
                   <div className="vp-row" style={{ gap: 10 }}>
                     <button
-                      className={`vp-btn ${currentSlot.bollard === 'up' ? 'gold' : ''}`}
+                      type="button"
+                      className={`vp-btn min-h-[44px] ${currentSlot.bollard === 'up' ? 'gold' : ''}`}
                       style={{ flex: 1 }}
                       onClick={() =>
                         notify(run(setBollard, currentSlot.id, true, currentNow, activeResident?.name))
                       }
                     >
-                      🔒 LOCK
+                      <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>LOCK</span>
                     </button>
                     <button
-                      className={`vp-btn ${currentSlot.bollard !== 'up' ? 'dark' : ''}`}
+                      type="button"
+                      className={`vp-btn min-h-[44px] ${currentSlot.bollard !== 'up' ? 'dark' : ''}`}
                       style={{ flex: 1 }}
                       onClick={() =>
                         notify(run(setBollard, currentSlot.id, false, currentNow, activeResident?.name))
                       }
                     >
-                      🔓 UNLOCK
+                      <Unlock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>UNLOCK</span>
                     </button>
                   </div>
                 </>
@@ -654,13 +1059,14 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   <h3 className="vp-card-title">Today&apos;s Peak Occupancy</h3>
                   <p className="vp-card-sub">Prediksi kepadatan &amp; rekomendasi jam tamu</p>
                 </div>
-                <span className="vp-chip free">{occ.visitorCarFree} Slot Tamu Kosong</span>
+                <span className="vp-chip free vp-num">{occ.visitorCarFree} Slot Tamu Kosong</span>
               </div>
 
               <PeakOccupancyChart profile={peak} />
 
               <button
-                className="vp-btn gold block"
+                type="button"
+                className="vp-btn gold block min-h-[44px]"
                 style={{ marginTop: 14, padding: '12px 18px', fontSize: 14 }}
                 onClick={() => {
                   setBookForm((f) => ({
@@ -670,21 +1076,27 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   setBookingModalOpen(true);
                 }}
               >
-                📅 Book Parking Slot (Reservasi Tamu / VIP)
+                <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Book Parking Slot (Reservasi Tamu / VIP)</span>
               </button>
             </div>
           </div>
         </div>
       </main>
 
-      {/* ==================== MODAL RESERVASI SLOT ==================== */}
-      <Modal open={bookingModalOpen} onClose={() => setBookingModalOpen(false)}>
+      {/* ==================== MODAL RESERVASI SLOT (TRANSPARENT PRICE PREVIEW) ==================== */}
+      <Modal open={bookingModalOpen} onClose={() => setBookingModalOpen(false)} ariaLabel="Reservasi Slot Parkir Tamu">
         <div className="vp-between" style={{ marginBottom: 12 }}>
           <h3 className="vp-card-title" style={{ fontSize: 18 }}>
             Reservasi Slot Parkir (Visitor / VIP Guest)
           </h3>
-          <button className="vp-btn sm" onClick={() => setBookingModalOpen(false)}>
-            ✕
+          <button
+            type="button"
+            className="vp-btn sm min-h-[44px] min-w-[44px]"
+            aria-label="Tutup modal reservasi"
+            onClick={() => setBookingModalOpen(false)}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <p className="vp-small vp-muted" style={{ marginBottom: 14 }}>
@@ -692,8 +1104,9 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         </p>
 
         <div className="vp-field">
-          <label className="vp-label">Pilih Slot Kosong</label>
+          <label htmlFor="book-slot-select" className="vp-label">Pilih Slot Kosong</label>
           <select
+            id="book-slot-select"
             className="vp-select"
             value={bookForm.slotId}
             onChange={(e) => setBookForm({ ...bookForm, slotId: e.target.value })}
@@ -708,18 +1121,20 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         </div>
 
         <div className="vp-field">
-          <label className="vp-label">Plat Nomor Kendaraan Tamu</label>
+          <label htmlFor="book-plate-input" className="vp-label">Plat Nomor Kendaraan Tamu</label>
           <input
+            id="book-plate-input"
             className="vp-input"
             value={bookForm.plate}
             onChange={(e) => setBookForm({ ...bookForm, plate: e.target.value })}
-            placeholder="Contoh: B 8899 GUEST"
+            placeholder="Contoh: B 8899 GST"
           />
         </div>
 
         <div className="vp-field">
-          <label className="vp-label">Nama Tamu / Keperluan</label>
+          <label htmlFor="book-name-input" className="vp-label">Nama Tamu / Keperluan</label>
           <input
+            id="book-name-input"
             className="vp-input"
             value={bookForm.name}
             onChange={(e) => setBookForm({ ...bookForm, name: e.target.value })}
@@ -728,8 +1143,9 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         </div>
 
         <div className="vp-field">
-          <label className="vp-label">Durasi Reservasi</label>
+          <label htmlFor="book-hours-select" className="vp-label">Estimasi Durasi Parkir</label>
           <select
+            id="book-hours-select"
             className="vp-select"
             value={bookForm.hours}
             onChange={(e) => setBookForm({ ...bookForm, hours: Number(e.target.value) })}
@@ -742,12 +1158,49 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
           </select>
         </div>
 
+        {/* Rincian Biaya Sebelum Checkout */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs mt-2">
+          <div className="vp-tiny vp-bold vp-muted mb-2">
+            RINCIAN BIAYA SEBELUM CHECKOUT
+          </div>
+          <div className="vp-kv" style={{ padding: '5px 0', fontSize: 12.5 }}>
+            <span className="text-slate-700">Biaya Reservasi Slot VIP (Bayar Sekarang)</span>
+            <b className="vp-num">{rupiah(reservationPreview.bookingFee)}</b>
+          </div>
+          <div className="vp-kv" style={{ padding: '5px 0', fontSize: 12.5 }}>
+            <div>
+              <div className="text-slate-700">
+                Estimasi Tarif Progresif Tamu ({reservationPreview.vehicleLabel} • {reservationPreview.hours} jam)
+              </div>
+              <div className="vp-tiny vp-muted vp-num">
+                Jam 1 {rupiah(reservationPreview.firstRate)} + {rupiah(reservationPreview.nextRate)}/jam (Maks {rupiah(reservationPreview.dailyMax)}/hari)
+              </div>
+            </div>
+            <b className="vp-num">{rupiah(reservationPreview.estParking)}</b>
+          </div>
+          <div className="vp-kv" style={{ padding: '7px 0 2px', fontSize: 13 }}>
+            <span className="font-bold text-slate-900">Estimasi Total Kunjungan</span>
+            <b className="vp-num text-emerald-800" style={{ fontSize: 15 }}>
+              {rupiah(reservationPreview.estTotal)}
+            </b>
+          </div>
+          <div className="vp-tiny vp-muted mt-1.5">
+            Grace period &le; {TARIFF.graceMinutes} menit gratis saat keluar Gate B; batas toleransi check-in 15 menit.
+          </div>
+        </div>
+
         <div className="vp-row" style={{ gap: 10, marginTop: 16 }}>
-          <button className="vp-btn" style={{ flex: 1 }} onClick={() => setBookingModalOpen(false)}>
+          <button
+            type="button"
+            className="vp-btn min-h-[44px]"
+            style={{ flex: 1 }}
+            onClick={() => setBookingModalOpen(false)}
+          >
             Batal
           </button>
           <button
-            className="vp-btn gold"
+            type="button"
+            className="vp-btn gold min-h-[44px]"
             style={{ flex: 1 }}
             onClick={() => {
               const res = run(
@@ -768,7 +1221,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               }
             }}
           >
-            Konfirmasi &amp; Kunci Slot
+            Konfirmasi &amp; Kunci Slot ({rupiah(reservationPreview.bookingFee)})
           </button>
         </div>
 
@@ -780,13 +1233,14 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
             {state.bookings
               .filter((b) => b.status === 'confirmed')
               .map((b) => (
-                <div key={b.id} className="vp-between vp-small" style={{ padding: '6px 0' }}>
+                <div key={b.id} className="vp-between vp-small flex-wrap" style={{ padding: '6px 0' }}>
                   <span>
-                    <b>{b.slotId}</b> • <Plate>{b.plate}</Plate> ({b.name})
+                    <b className="vp-num">{b.slotId}</b> • <Plate>{b.plate}</Plate> ({b.name})
                   </span>
                   <div className="vp-row" style={{ gap: 6 }}>
                     <button
-                      className="vp-btn sm green"
+                      type="button"
+                      className="vp-btn sm green min-h-[44px]"
                       onClick={() => {
                         notify(run(tapIn, b.plate, currentNow));
                         setBookingModalOpen(false);
@@ -795,7 +1249,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       Check-In Gate A
                     </button>
                     <button
-                      className="vp-btn sm"
+                      type="button"
+                      className="vp-btn sm min-h-[44px]"
                       onClick={() => notify(run(cancelBooking, b.id, currentNow))}
                     >
                       Batal
@@ -807,14 +1262,19 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         )}
       </Modal>
 
-      {/* ==================== MODAL CHECKOUT / KELUAR GATE B ==================== */}
-      <Modal open={exitModalOpen} onClose={() => setExitModalOpen(false)}>
+      {/* ==================== MODAL CHECKOUT / KELUAR GATE B (LINE-BY-LINE BREAKDOWN) ==================== */}
+      <Modal open={exitModalOpen} onClose={() => setExitModalOpen(false)} ariaLabel="Checkout Parkir Gate B">
         <div className="vp-between" style={{ marginBottom: 12 }}>
           <h3 className="vp-card-title" style={{ fontSize: 18 }}>
             Checkout Parkir &amp; Buka Palang Gate B
           </h3>
-          <button className="vp-btn sm" onClick={() => setExitModalOpen(false)}>
-            ✕
+          <button
+            type="button"
+            className="vp-btn sm min-h-[44px] min-w-[44px]"
+            aria-label="Tutup modal checkout"
+            onClick={() => setExitModalOpen(false)}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         {mySession && myBill && (
@@ -825,34 +1285,59 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
             </div>
             <div className="vp-kv">
               <span className="vp-muted">Slot Parkir:</span>
-              <b>{mySession.slotId}</b>
+              <b className="vp-num">{mySession.slotId}</b>
             </div>
             <div className="vp-kv">
               <span className="vp-muted">Durasi Parkir:</span>
-              <b>{myBill.minutes} menit ({myBill.hours} jam tagih)</b>
+              <b className="vp-num">{myBill.minutes} menit ({myBill.hours} jam tagih)</b>
             </div>
             <div className="vp-kv">
               <span className="vp-muted">Keterangan Tarif:</span>
               <b>{myBill.reason}</b>
             </div>
+
+            {/* Line-by-line myBill.breakdown (including EV kWh & Idle Fee) */}
+            {Array.isArray(myBill.breakdown) && myBill.breakdown.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 my-3">
+                <div className="vp-tiny vp-bold vp-muted mb-1">RINCIAN TAGIHAN</div>
+                {myBill.breakdown.map((line, idx) => (
+                  <div key={idx} className="vp-kv" style={{ padding: '5px 0', fontSize: 12.5 }}>
+                    <span className="text-slate-700">{line.label}</span>
+                    <b className="vp-num">
+                      {line.amount < 0 ? `- ${rupiah(Math.abs(line.amount))}` : rupiah(line.amount)}
+                    </b>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="vp-kv">
-              <span className="vp-muted">Total Tagihan:</span>
-              <b style={{ fontSize: 20, color: '#059669' }}>{rupiah(myBill.fee)}</b>
+              <span className="vp-muted font-semibold">Total Tagihan:</span>
+              <b className="vp-num" style={{ fontSize: 20, color: '#047857' }}>{rupiah(myBill.fee)}</b>
             </div>
 
             <div className="vp-row wrap" style={{ gap: 8, marginTop: 16 }}>
-              {['QRIS', 'E-Money (Flazz/TapCash)', 'Resident Pass'].map((m) => (
+              {[
+                { label: 'QRIS', Icon: QrCode },
+                { label: 'E-Money (Flazz/TapCash)', Icon: CreditCard },
+                { label: 'Resident Pass', Icon: ShieldCheck },
+              ].map(({ label, Icon }) => (
                 <button
-                  key={m}
-                  className="vp-btn gold"
-                  style={{ flex: 1 }}
+                  key={label}
+                  type="button"
+                  className="vp-btn gold min-h-[44px]"
+                  style={{ flex: '1 1 130px' }}
                   onClick={() => {
-                    notify(run(payAndExit, mySession.id, m, currentNow));
-                    setExitModalOpen(false);
-                    setReceiptModalOpen(true);
+                    const res = run(payAndExit, mySession.id, label, currentNow);
+                    notify(res);
+                    if (res?.ok) {
+                      setExitModalOpen(false);
+                      setReceiptModalOpen(true);
+                    }
                   }}
                 >
-                  {myBill.fee > 0 ? `Bayar (${m}) & Keluar` : `Buka Gate B (${m})`}
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{myBill.fee > 0 ? `Bayar (${label})` : `Keluar (${label})`}</span>
                 </button>
               ))}
             </div>
@@ -914,52 +1399,53 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         }}
       />
 
-      {/* ==================== STICKY MOBILE BOTTOM DOCK (iOS & Android) ==================== */}
+      {/* ==================== STICKY MOBILE BOTTOM DOCK (360px+ Touch Targets) ==================== */}
       <nav className="vp-mobile-dock" aria-label="Menu Mobile Bawah">
         <button
           type="button"
-          className={activeTab === 'dashboard' ? 'active' : ''}
+          className={`min-h-[44px] ${activeTab === 'dashboard' ? 'active' : ''}`}
           onClick={() => {
             setActiveTab('dashboard');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' });
           }}
         >
-          <span className="ic">🏠</span>
+          <Home className="ic h-4 w-4" aria-hidden="true" />
           <span>Utama</span>
         </button>
         <button
           type="button"
-          className={activeTab === 'find' ? 'active' : ''}
+          className={`min-h-[44px] ${activeTab === 'find' ? 'active' : ''}`}
           onClick={() => {
             setActiveTab('find');
             setZoneFilter('all');
             setShowWalkRoute((v) => !v);
           }}
         >
-          <span className="ic">🧭</span>
+          <Compass className="ic h-4 w-4" aria-hidden="true" />
           <span>Rute Lift</span>
         </button>
         <button
           type="button"
-          className={qrModalOpen ? 'active' : ''}
+          className={`min-h-[44px] ${qrModalOpen ? 'active' : ''}`}
           onClick={() => setQrModalOpen(true)}
         >
-          <span className="ic">📲</span>
+          <QrCode className="ic h-4 w-4" aria-hidden="true" />
           <span>QR WA</span>
         </button>
         <button
           type="button"
-          className={receiptModalOpen ? 'active' : ''}
+          className={`min-h-[44px] ${receiptModalOpen ? 'active' : ''}`}
           onClick={() => setReceiptModalOpen(true)}
         >
-          <span className="ic">🧾</span>
+          <Receipt className="ic h-4 w-4" aria-hidden="true" />
           <span>E-Receipt</span>
         </button>
         <button
           type="button"
-          onClick={() => onSwitchView && onSwitchView('admin')}
+          className="min-h-[44px]"
+          onClick={() => onSwitchView?.('admin')}
         >
-          <span className="ic">🛡️</span>
+          <ShieldCheck className="ic h-4 w-4" aria-hidden="true" />
           <span>Admin</span>
         </button>
       </nav>

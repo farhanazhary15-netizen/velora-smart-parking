@@ -146,9 +146,12 @@ export function useVelora() {
 export function useNow(interval = 1000) {
   const [now, setNow] = useState(null);
   useEffect(() => {
-    setNow(Date.now());
+    const init = setTimeout(() => setNow(Date.now()), 0);
     const t = setInterval(() => setNow(Date.now()), interval);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(init);
+      clearInterval(t);
+    };
   }, [interval]);
   return now;
 }

@@ -1,6 +1,32 @@
 'use client';
 import React, { useState } from 'react';
-import { MessageCircle, Printer, ScanLine } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  Car,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  ConciergeBell,
+  Construction,
+  CreditCard,
+  Delete,
+  Eye,
+  EyeOff,
+  FlaskConical,
+  Lock,
+  MessageCircle,
+  Plus,
+  Printer,
+  QrCode,
+  Receipt,
+  ScanLine,
+  ShieldCheck,
+  Unlock,
+  X,
+  Zap,
+} from 'lucide-react';
 import { Modal, Plate, VeloraMark, notify, toast } from './ui';
 import { AnimatedTicket } from '../ui/ticket-confirmation-card';
 import {
@@ -82,8 +108,8 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
     if (res.ok) {
       setPin('');
       setError('');
-      toast('🔓 Otorisasi Admin Berhasil (Sesi aktif 15 menit).', 'success');
-      onSuccess && onSuccess();
+      toast('Otorisasi Admin Berhasil (Sesi aktif 15 menit).', 'success');
+      if (onSuccess) onSuccess();
       return true;
     }
     setError(res.message);
@@ -111,8 +137,9 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
         <div style={{ display: 'inline-grid', placeItems: 'center', marginBottom: 8 }}>
           <VeloraMark size={44} />
         </div>
-        <h3 style={{ fontSize: 19, fontWeight: 750, color: '#0f172a' }}>
-          🛡️ Otorisasi Keamanan Admin Control
+        <h3 className="inline-flex items-center justify-center gap-2" style={{ fontSize: 19, fontWeight: 750, color: '#0f172a' }}>
+          <ShieldCheck className="h-5 w-5 text-amber-800 shrink-0" aria-hidden="true" />
+          <span>Otorisasi Keamanan Admin Control</span>
         </h3>
         <p style={{ fontSize: 12.5, color: '#475569', marginTop: 4 }}>
           Ketik PIN 6 digit (<b>150406</b>) di keyboard atau gunakan tombol angka di bawah untuk membuka Admin Control Center.
@@ -125,7 +152,7 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
           {[0, 1, 2, 3, 4, 5].map((idx) => {
             const ch = pin[idx] || '';
             return (
-              <div key={idx} className={`vp-pin-box ${ch ? 'filled' : ''}`}>
+              <div key={idx} className={`vp-pin-box tabular-nums ${ch ? 'filled' : ''}`}>
                 {ch ? (showDigits ? ch : '•') : ''}
               </div>
             );
@@ -141,6 +168,7 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
             <button
               type="button"
               onClick={() => setShowDigits((s) => !s)}
+              className="inline-flex items-center gap-1"
               style={{
                 border: 0,
                 background: 'transparent',
@@ -150,7 +178,17 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
                 cursor: 'pointer',
               }}
             >
-              {showDigits ? '🙈 Sembunyikan Angka' : '👁️ Tampilkan Angka'}
+              {showDigits ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sembunyikan Angka</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Tampilkan Angka</span>
+                </>
+              )}
             </button>
           </div>
           <input
@@ -158,7 +196,7 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
             inputMode="numeric"
             maxLength={6}
             autoFocus
-            className="vp-input"
+            className="vp-input tabular-nums"
             style={{
               textAlign: 'center',
               fontSize: 18,
@@ -182,6 +220,7 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
             <button
               key={d}
               type="button"
+              className="tabular-nums"
               disabled={lock.locked}
               onClick={() => handlePinChange(pin + d)}
             >
@@ -198,6 +237,7 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
           </button>
           <button
             type="button"
+            className="tabular-nums"
             disabled={lock.locked}
             onClick={() => handlePinChange(pin + '0')}
           >
@@ -205,16 +245,21 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
           </button>
           <button
             type="button"
+            aria-label="Hapus satu digit PIN"
             disabled={lock.locked}
             onClick={() => setPin(pin.slice(0, -1))}
+            className="inline-flex items-center justify-center"
           >
-            ⌫
+            <Delete className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {error && (
           <div className="vp-alert-box danger" style={{ marginBottom: 12, fontSize: 12.5 }}>
-            <span>⚠️ {error}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </span>
           </div>
         )}
 
@@ -233,11 +278,12 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
             <b style={{ color: '#0f172a' }}>Proteksi Cyber Security Aktif:</b>
             <button
               type="button"
-              className="vp-btn sm gold"
+              className="vp-btn sm gold inline-flex items-center gap-1"
               style={{ padding: '4px 10px', fontSize: 11 }}
               onClick={() => tryVerify('150406')}
             >
-              ⚡ Masuk Instan (150406)
+              <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Masuk Instan (150406)</span>
             </button>
           </div>
           <div>
@@ -258,11 +304,12 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
           )}
           <button
             type="submit"
-            className="vp-btn gold"
+            className="vp-btn gold inline-flex items-center justify-center gap-1.5"
             style={{ flex: 1 }}
             disabled={lock.locked}
           >
-            🔓 Masuk Admin Control
+            <Unlock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Masuk Admin Control</span>
           </button>
         </div>
       </form>
@@ -274,13 +321,14 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
 // 2. QR TAMU VIA WHATSAPP & QRIS MODAL
 // ---------------------------------------------------------------------------
 export function GuestQrPassModal({ open, onClose, state, activeResident, now, onSelectSlot }) {
-  const currentNow = now || Date.now();
+  const [fallbackNow] = useState(() => Date.now());
+  const currentNow = now || state?.lastTickAt || fallbackNow;
   const [form, setForm] = useState({
     guestName: 'Bpk. Hendrawan (Tamu Keluarga)',
     guestPhone: '081234567890',
     plate: 'B 9281 GST',
     slotId: 'B10',
-    hours: 4,
+    hours: 24,
   });
   const [selectedPassId, setSelectedPassId] = useState(null);
 
@@ -290,17 +338,37 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
     (g) => g.zone === 'B' && !g.special && state.slots[g.id]?.status === 'EMPTY'
   );
 
+  const getPassEffectiveStatus = (p) => {
+    if (!p) return 'ACTIVE';
+    if (p.status === 'CHECKED_IN') return 'USED';
+    if (p.status === 'EXPIRED' || (p.status === 'ACTIVE' && currentNow > p.validUntil)) {
+      return 'EXPIRED';
+    }
+    return p.status;
+  };
+
+  const formatRemainingValidity = (p) => {
+    if (!p) return '';
+    const effective = getPassEffectiveStatus(p);
+    if (effective === 'USED') return 'Sudah digunakan saat check-in Gate A';
+    if (effective === 'EXPIRED') return 'Masa berlaku habis — buat QR Pass baru';
+    const remainingMs = Math.max(0, (p.validUntil || 0) - currentNow);
+    const hrs = Math.floor(remainingMs / 3600000);
+    const mins = Math.floor((remainingMs % 3600000) / 60000);
+    return `Sisa masa berlaku: ${hrs} jam ${mins} mnt`;
+  };
+
   const buildWaMessage = (p) => {
     if (!p) return '';
     return [
       `*UNDANGAN PARKIR VIP — VELORA RESIDENCE*`,
       `Halo *${p.guestName}*, berikut akses parkir otomatis Anda:`,
       ``,
-      `🔑 *Kode QR Pass:* ${p.code}`,
-      `🚗 *Plat Nomor:* ${p.plate}`,
-      `🅿️ *Slot Parkir:* Basement B1 — Slot *${p.slotId}*`,
-      `🏠 *Pengundang:* ${p.hostName}`,
-      `⏰ *Berlaku s/d:* ${clock(p.validUntil)} WIB`,
+      `*Kode QR Pass:* ${p.code}`,
+      `*Plat Nomor:* ${p.plate}`,
+      `*Slot Parkir:* Basement B1 — Slot *${p.slotId}*`,
+      `*Pengundang:* ${p.hostName}`,
+      `*Berlaku s/d:* ${clock(p.validUntil)} WIB (${p.durationHours || 24} jam)`,
       ``,
       `Silakan scan QR Pass ini pada terminal *Gate A (Ramp Masuk)* atau cukup lewat karena kamera ANPR sudah mengenali plat nomor Anda.`,
     ].join('\n');
@@ -314,18 +382,23 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
     toast(`Membuka WhatsApp untuk mengirim QR Pass ${p.code} ke ${p.guestName}`, 'success');
   };
 
+  const activePassEffectiveStatus = getPassEffectiveStatus(activePass);
+
   return (
     <Modal open={open} onClose={onClose} width={760}>
       <div className="vp-between" style={{ marginBottom: 12 }}>
         <div>
-          <h3 className="vp-card-title" style={{ fontSize: 19 }}>
-            📲 QR Pass Tamu via WhatsApp &amp; QRIS Pre-Paid
+          <h3 className="vp-card-title inline-flex items-center gap-2" style={{ fontSize: 19 }}>
+            <QrCode className="h-5 w-5 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>QR Pass Tamu via WhatsApp &amp; QRIS Pre-Paid</span>
           </h3>
           <p className="vp-card-sub">
-            Buat QR undangan sekali pakai untuk tamu apartemen dan kirim langsung ke WhatsApp.
+            Buat QR undangan sekali pakai (hingga 24 jam) untuk tamu apartemen dan kirim langsung ke WhatsApp.
           </p>
         </div>
-        <button className="vp-btn sm" onClick={onClose}>✕</button>
+        <button className="vp-btn sm inline-flex items-center justify-center" aria-label="Tutup modal QR Tamu" onClick={onClose}>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 16 }}>
@@ -344,7 +417,9 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
           <div className="vp-field">
             <label className="vp-label">Nomor WhatsApp Tamu</label>
             <input
-              className="vp-input"
+              type="tel"
+              inputMode="tel"
+              className="vp-input tabular-nums"
               maxLength={18}
               value={form.guestPhone}
               onChange={(e) => setForm({ ...form, guestPhone: e.target.value })}
@@ -361,8 +436,8 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
                 onChange={(e) => setForm({ ...form, plate: e.target.value })}
               />
             </div>
-            <div className="vp-field" style={{ width: 115 }}>
-              <label className="vp-label">Slot Tujuan</label>
+            <div className="vp-field" style={{ width: 92 }}>
+              <label className="vp-label">Slot</label>
               <select
                 className="vp-select"
                 value={form.slotId}
@@ -373,10 +448,23 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
                 ))}
               </select>
             </div>
+            <div className="vp-field" style={{ width: 100 }}>
+              <label className="vp-label">Durasi</label>
+              <select
+                className="vp-select tabular-nums"
+                value={form.hours}
+                onChange={(e) => setForm({ ...form, hours: Number(e.target.value) })}
+              >
+                <option value={4}>4 Jam</option>
+                <option value={8}>8 Jam</option>
+                <option value={12}>12 Jam</option>
+                <option value={24}>24 Jam</option>
+              </select>
+            </div>
           </div>
 
           <button
-            className="vp-btn gold block"
+            className="vp-btn gold block inline-flex items-center justify-center gap-2"
             onClick={() => {
               const res = run(
                 createGuestQrPass,
@@ -390,36 +478,40 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
               if (res?.pass) setSelectedPassId(res.pass.id);
             }}
           >
-            ✨ Buat QR Pass Tamu Baru
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Buat QR Pass Tamu Baru</span>
           </button>
 
           {/* Daftar QR Pass yang Sudah Dibuat */}
           <div style={{ marginTop: 14 }}>
-            <div className="vp-tiny vp-bold vp-muted" style={{ marginBottom: 6 }}>
+            <div className="vp-tiny vp-bold vp-muted tabular-nums" style={{ marginBottom: 6 }}>
               DAFTAR QR PASS TAMU ({passes.length})
             </div>
             <div style={{ maxHeight: 165, overflowY: 'auto', display: 'grid', gap: 6 }}>
-              {passes.map((p) => (
-                <div
-                  key={p.id}
-                  onClick={() => setSelectedPassId(p.id)}
-                  className="vp-between vp-small"
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    border: activePass?.id === p.id ? '1.5px solid var(--vp-gold)' : '1px solid var(--vp-line)',
-                    background: activePass?.id === p.id ? '#fffbeb' : '#fff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span>
-                    <b>{p.code}</b> • <Plate>{p.plate}</Plate> → <b>{p.slotId}</b>
-                  </span>
-                  <span className={`vp-chip ${p.status === 'ACTIVE' ? 'free' : 'occupied'}`}>
-                    {p.status}
-                  </span>
-                </div>
-              ))}
+              {passes.map((p) => {
+                const eff = getPassEffectiveStatus(p);
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => setSelectedPassId(p.id)}
+                    className="vp-between vp-small"
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      border: activePass?.id === p.id ? '1.5px solid var(--vp-gold)' : '1px solid var(--vp-line)',
+                      background: activePass?.id === p.id ? '#fffbeb' : '#fff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>
+                      <b className="tabular-nums">{p.code}</b> • <Plate>{p.plate}</Plate> → <b>{p.slotId}</b>
+                    </span>
+                    <span className={`vp-chip ${eff === 'ACTIVE' ? 'free' : eff === 'EXPIRED' ? 'danger' : 'occupied'}`}>
+                      {eff}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -435,11 +527,8 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
               guestName={activePass.guestName}
               hostName={activePass.hostName}
               validUntil={activePass.validUntil}
-              status={
-                currentNow > activePass.validUntil && activePass.status === 'ACTIVE'
-                  ? 'EXPIRED'
-                  : activePass.status
-              }
+              facilitySub={`Velora Residence • Berlaku ${activePass.durationHours || 24} Jam`}
+              status={activePassEffectiveStatus}
               barcodeValue={`${activePass.code}-${activePass.plate}`}
               qrSlot={
                 <QrMatrixSvg
@@ -448,6 +537,21 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
                 />
               }
             />
+
+            <div
+              className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium tabular-nums"
+              style={{
+                background: activePassEffectiveStatus === 'EXPIRED' ? '#fef2f2' : '#f8fafc',
+                borderColor: activePassEffectiveStatus === 'EXPIRED' ? '#fecaca' : '#e2e8f0',
+                color: activePassEffectiveStatus === 'EXPIRED' ? '#991b1b' : '#334155',
+              }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{formatRemainingValidity(activePass)}</span>
+              </span>
+              <span className="font-semibold">{activePass.durationHours || 24}j</span>
+            </div>
 
             {/* Simulasi Tampilan Chat WhatsApp (Hijau Lembut WA) */}
             <div
@@ -524,14 +628,17 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
     <Modal open={open} onClose={onClose} width={760}>
       <div className="vp-between" style={{ marginBottom: 12 }}>
         <div>
-          <h3 className="vp-card-title" style={{ fontSize: 19 }}>
-            🧾 E-Receipt Digital &amp; Riwayat Transaksi Parkir
+          <h3 className="vp-card-title inline-flex items-center gap-2" style={{ fontSize: 19 }}>
+            <Receipt className="h-5 w-5 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>E-Receipt Digital &amp; Riwayat Transaksi Parkir</span>
           </h3>
           <p className="vp-card-sub">
             Klik transaksi untuk melihat struk digital resmi (bisa dicetak/PDF untuk <i>reimbursement</i> kantor atau dikirim ke WhatsApp).
           </p>
         </div>
-        <button className="vp-btn sm" onClick={onClose}>✕</button>
+        <button className="vp-btn sm inline-flex items-center justify-center" aria-label="Tutup modal E-Receipt" onClick={onClose}>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
@@ -550,7 +657,7 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
               }}
             >
               <div className="vp-between">
-                <span className="vp-bold vp-small">{t.invoiceNo || 'INV-VLR-2026'}</span>
+                <span className="vp-bold vp-small tabular-nums">{t.invoiceNo || 'INV-VLR-2026'}</span>
                 <b className="tabular-nums" style={{ color: '#047857' }}>{rupiah(t.amount)}</b>
               </div>
               <div className="vp-between vp-tiny vp-muted" style={{ marginTop: 4 }}>
@@ -585,6 +692,20 @@ export function EReceiptModal({ open, onClose, transactions = [] }) {
               }
             />
 
+            {Array.isArray(selected.breakdown) && selected.breakdown.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                <div className="font-semibold text-slate-700 mb-1.5">Rincian Perhitungan Biaya</div>
+                <div className="space-y-1">
+                  {selected.breakdown.map((item, idx) => (
+                    <div key={`${item.label}-${idx}`} className="flex items-center justify-between gap-2 text-slate-600">
+                      <span>{item.label}</span>
+                      <span className="font-semibold text-slate-900 tabular-nums">{rupiah(item.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="vp-row" style={{ gap: 8 }}>
               <button
                 className="vp-btn sm inline-flex items-center justify-center gap-1.5"
@@ -618,8 +739,9 @@ export function NotificationCenterModal({ open, onClose, notifications = [], ale
     <Modal open={open} onClose={onClose} width={520}>
       <div className="vp-between" style={{ marginBottom: 12 }}>
         <div>
-          <h3 className="vp-card-title" style={{ fontSize: 18 }}>
-            🔔 Pusat Notifikasi &amp; Peringatan Pintar
+          <h3 className="vp-card-title inline-flex items-center gap-2" style={{ fontSize: 18 }}>
+            <Bell className="h-5 w-5 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>Pusat Notifikasi &amp; Peringatan Pintar</span>
           </h3>
           <p className="vp-card-sub">
             Notifikasi sensor ultrasonik, status EV charging, keamanan kartu, &amp; tamu.
@@ -627,15 +749,18 @@ export function NotificationCenterModal({ open, onClose, notifications = [], ale
         </div>
         <div className="vp-row" style={{ gap: 6 }}>
           <button
-            className="vp-btn sm"
+            className="vp-btn sm inline-flex items-center gap-1"
             onClick={() => {
               run(markAllNotificationsRead);
               toast('Semua notifikasi ditandai sudah dibaca.', 'info');
             }}
           >
-            ✓ Tandai Dibaca
+            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Tandai Dibaca</span>
           </button>
-          <button className="vp-btn sm" onClick={onClose}>✕</button>
+          <button className="vp-btn sm inline-flex items-center justify-center" aria-label="Tutup notifikasi" onClick={onClose}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -661,7 +786,7 @@ export function NotificationCenterModal({ open, onClose, notifications = [], ale
           >
             <div className="vp-between">
               <span className="vp-bold vp-small">{n.title}</span>
-              <span className="vp-tiny vp-muted">{clockSec(n.at)}</span>
+              <span className="vp-tiny vp-muted tabular-nums">{clockSec(n.at)}</span>
             </div>
             <p className="vp-small vp-muted" style={{ marginTop: 3 }}>{n.body}</p>
           </div>
@@ -675,7 +800,8 @@ export function NotificationCenterModal({ open, onClose, notifications = [], ale
 // 5. KARTU BENTO: BLOKIR KARTU HILANG & VIP VALET SERVICE
 // ---------------------------------------------------------------------------
 export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModal, onOpenReceiptModal, onSelectSlot }) {
-  const currentNow = now || Date.now();
+  const [fallbackNow] = useState(() => Date.now());
+  const currentNow = now || state?.lastTickAt || fallbackNow;
   const [lobby, setLobby] = useState('Lobby Utara Tower A');
   const myValet = (state.valetRequests || []).find((v) => v.residentId === activeResident?.id) || state.valetRequests?.[0];
 
@@ -683,13 +809,23 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
     <div className="vp-card">
       <div className="vp-card-head" style={{ marginBottom: 8 }}>
         <div>
-          <h3 className="vp-card-title">🪪 Keamanan Kartu &amp; Layanan VIP Valet</h3>
+          <h3 className="vp-card-title inline-flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>Keamanan Kartu &amp; Layanan VIP Valet</span>
+          </h3>
           <p className="vp-card-sub">
             Blokir kartu hilang instan, panggil Valet ke Lobby, &amp; undang tamu via WA
           </p>
         </div>
-        <span className={`vp-chip ${activeResident?.cardBlocked ? 'danger' : 'free'}`}>
-          {activeResident?.card}: {activeResident?.cardBlocked ? '🔒 BLOCKED' : '🟢 ACTIVE'}
+        <span className={`vp-chip inline-flex items-center gap-1 ${activeResident?.cardBlocked ? 'danger' : 'free'}`}>
+          {activeResident?.cardBlocked ? (
+            <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>
+            {activeResident?.card}: {activeResident?.cardBlocked ? 'BLOCKED' : 'ACTIVE'}
+          </span>
         </span>
       </div>
 
@@ -712,22 +848,33 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
         <div className="vp-row wrap" style={{ gap: 6 }}>
           <button
             type="button"
-            className={`vp-btn sm ${activeResident?.cardBlocked ? 'green' : 'danger'}`}
+            className={`vp-btn sm inline-flex items-center justify-center gap-1.5 ${activeResident?.cardBlocked ? 'green' : 'danger'}`}
             style={{ flex: 1 }}
             onClick={() =>
               notify(run(toggleBlockAccessCard, activeResident?.id, 'Kartu Hilang Dilaporkan dari App', currentNow))
             }
           >
-            {activeResident?.cardBlocked ? '🔓 Aktifkan Kembali Kartu' : '🔒 Blokir Kartu Hilang'}
+            {activeResident?.cardBlocked ? (
+              <>
+                <Unlock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Aktifkan Kembali Kartu</span>
+              </>
+            ) : (
+              <>
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Blokir Kartu Hilang</span>
+              </>
+            )}
           </button>
           {activeResident?.cardBlocked && (
             <button
               type="button"
-              className="vp-btn sm dark"
+              className="vp-btn sm dark inline-flex items-center justify-center gap-1.5"
               onClick={() => notify(run(tapIn, activeResident?.card, currentNow))}
               title="Buktikan bahwa kartu yang diblokir ditolak otomatis di Gate A"
             >
-              🧪 Uji Tap Kartu Diblokir
+              <FlaskConical className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Uji Tap Kartu Diblokir</span>
             </button>
           )}
         </div>
@@ -744,8 +891,11 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
         }}
       >
         <div className="vp-between" style={{ marginBottom: 6 }}>
-          <span className="vp-small vp-bold">🛎️ VIP Valet Service</span>
-          {myValet && <span className="vp-chip occupied">{myValet.ticketNo} • {myValet.status}</span>}
+          <span className="vp-small vp-bold inline-flex items-center gap-1.5">
+            <ConciergeBell className="h-3.5 w-3.5 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>VIP Valet Service</span>
+          </span>
+          {myValet && <span className="vp-chip occupied tabular-nums">{myValet.ticketNo} • {myValet.status}</span>}
         </div>
         <select
           className="vp-select"
@@ -753,14 +903,14 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
           value={lobby}
           onChange={(e) => setLobby(e.target.value)}
         >
-          <option value="Lobby Utara Tower A">📍 Titik Antar/Jemput: Lobby Utara Tower A</option>
-          <option value="Lobby Selatan Tower B">📍 Titik Antar/Jemput: Lobby Selatan Tower B</option>
-          <option value="VIP Drop-Off Lounge">📍 Titik Antar/Jemput: VIP Drop-Off Lounge</option>
+          <option value="Lobby Utara Tower A">Titik Antar/Jemput: Lobby Utara Tower A</option>
+          <option value="Lobby Selatan Tower B">Titik Antar/Jemput: Lobby Selatan Tower B</option>
+          <option value="VIP Drop-Off Lounge">Titik Antar/Jemput: VIP Drop-Off Lounge</option>
         </select>
         <div className="vp-row" style={{ gap: 6 }}>
           <button
             type="button"
-            className="vp-btn sm gold"
+            className="vp-btn sm gold inline-flex items-center justify-center gap-1.5"
             style={{ flex: 1 }}
             onClick={() => {
               const res = run(
@@ -777,16 +927,18 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
               if (res?.slotId && onSelectSlot) onSelectSlot(res.slotId);
             }}
           >
-            🛎️ Titip Valet Masuk
+            <ConciergeBell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Titip Valet Masuk</span>
           </button>
           {myValet && (
             <button
               type="button"
-              className="vp-btn sm dark"
+              className="vp-btn sm dark inline-flex items-center justify-center gap-1.5"
               style={{ flex: 1 }}
               onClick={() => notify(run(summonValetCar, myValet.id, currentNow))}
             >
-              🚗 Panggil Mobil ke Lobby
+              <Car className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Panggil Mobil ke Lobby</span>
             </button>
           )}
         </div>
@@ -794,11 +946,13 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
 
       {/* Bagian 3: Pintasan ke QR Tamu WA & E-Receipt */}
       <div className="vp-row" style={{ gap: 8 }}>
-        <button type="button" className="vp-btn sm green" style={{ flex: 1 }} onClick={onOpenQrModal}>
-          📲 QR Tamu via WA
+        <button type="button" className="vp-btn sm green inline-flex items-center justify-center gap-1.5" style={{ flex: 1 }} onClick={onOpenQrModal}>
+          <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>QR Tamu via WA</span>
         </button>
-        <button type="button" className="vp-btn sm" style={{ flex: 1 }} onClick={onOpenReceiptModal}>
-          🧾 E-Receipt ({state.transactions?.length || 0})
+        <button type="button" className="vp-btn sm inline-flex items-center justify-center gap-1.5 tabular-nums" style={{ flex: 1 }} onClick={onOpenReceiptModal}>
+          <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>E-Receipt ({state.transactions?.length || 0})</span>
         </button>
       </div>
     </div>
@@ -808,7 +962,7 @@ export function CardAndValetBentoCard({ state, activeResident, now, onOpenQrModa
 // ---------------------------------------------------------------------------
 // 6. MODAL KETENTUAN SISTEM & SIMULASI CLOSE-UP PINTU GATE A / GATE B
 // ---------------------------------------------------------------------------
-export function ParkingRulesAndGateModal({ open, onClose, state, now, onTriggerTapIn, onTriggerExit }) {
+export function ParkingRulesAndGateModal({ open, onClose, state, onTriggerTapIn, onTriggerExit }) {
   const gateAOpen = state?.gate?.a === 'open';
   const gateBOpen = state?.gate?.b === 'open';
 
@@ -816,24 +970,35 @@ export function ParkingRulesAndGateModal({ open, onClose, state, now, onTriggerT
     <Modal open={open} onClose={onClose} width={760}>
       <div className="vp-between" style={{ marginBottom: 12 }}>
         <div>
-          <h3 className="vp-card-title" style={{ fontSize: 19 }}>
-            📋 Ketentuan Sistem &amp; Simulasi Visual Gerbang (Gate A &amp; Gate B)
+          <h3 className="vp-card-title inline-flex items-center gap-2" style={{ fontSize: 19 }}>
+            <ClipboardList className="h-5 w-5 text-amber-800 shrink-0" aria-hidden="true" />
+            <span>Ketentuan Sistem &amp; Simulasi Visual Gerbang (Gate A &amp; Gate B)</span>
           </h3>
           <p className="vp-card-sub">
             Aturan operasional resmi apartemen serta simulasi <i>close-up</i> palang pintu, laser ANPR, &amp; layar LED Matrix.
           </p>
         </div>
-        <button className="vp-btn sm" onClick={onClose}>✕</button>
+        <button className="vp-btn sm inline-flex items-center justify-center" aria-label="Tutup ketentuan sistem" onClick={onClose}>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       {/* Bagian Atas: Visual Close-Up Gate A (Masuk) & Gate B (Keluar) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 14, marginBottom: 16 }}>
         {/* Gate A Visual Simulator */}
         <div style={{ background: '#f8fafc', border: '1px solid var(--vp-line)', borderRadius: 16, padding: 14 }}>
           <div className="vp-between" style={{ marginBottom: 8 }}>
-            <b style={{ fontSize: 14 }}>🚧 Gate A — Pintu Masuk (Ramp B1)</b>
-            <span className={`vp-chip ${gateAOpen ? 'free' : ''}`}>
-              {gateAOpen ? '🟢 OPEN (80°)' : '🔴 STANDBY'}
+            <b className="inline-flex items-center gap-1.5" style={{ fontSize: 14 }}>
+              <Construction className="h-4 w-4 text-slate-700 shrink-0" aria-hidden="true" />
+              <span>Gate A — Pintu Masuk (Ramp B1)</span>
+            </b>
+            <span className={`vp-chip inline-flex items-center gap-1 tabular-nums ${gateAOpen ? 'free' : ''}`}>
+              {gateAOpen ? (
+                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              ) : (
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              )}
+              <span>{gateAOpen ? 'OPEN (80°)' : 'STANDBY'}</span>
             </span>
           </div>
           <div className="vp-led-bar" style={{ marginBottom: 10 }}>
@@ -852,19 +1017,28 @@ export function ParkingRulesAndGateModal({ open, onClose, state, now, onTriggerT
           </div>
           <button
             type="button"
-            className="vp-btn sm gold block"
+            className="vp-btn sm gold block inline-flex items-center justify-center gap-1.5"
             onClick={() => onTriggerTapIn && onTriggerTapIn()}
           >
-            📲 Simulasikan Mobil Tap-In &amp; Buka Gate A
+            <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Simulasikan Mobil Tap-In &amp; Buka Gate A</span>
           </button>
         </div>
 
         {/* Gate B Visual Simulator */}
         <div style={{ background: '#f8fafc', border: '1px solid var(--vp-line)', borderRadius: 16, padding: 14 }}>
           <div className="vp-between" style={{ marginBottom: 8 }}>
-            <b style={{ fontSize: 14 }}>🚧 Gate B — Pintu Keluar (Cashless POS)</b>
-            <span className={`vp-chip ${gateBOpen ? 'free' : ''}`}>
-              {gateBOpen ? '🟢 OPEN (80°)' : '🔴 STANDBY'}
+            <b className="inline-flex items-center gap-1.5" style={{ fontSize: 14 }}>
+              <Construction className="h-4 w-4 text-slate-700 shrink-0" aria-hidden="true" />
+              <span>Gate B — Pintu Keluar (Cashless POS)</span>
+            </b>
+            <span className={`vp-chip inline-flex items-center gap-1 tabular-nums ${gateBOpen ? 'free' : ''}`}>
+              {gateBOpen ? (
+                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              ) : (
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              )}
+              <span>{gateBOpen ? 'OPEN (80°)' : 'STANDBY'}</span>
             </span>
           </div>
           <div className="vp-led-bar" style={{ marginBottom: 10 }}>
@@ -883,18 +1057,20 @@ export function ParkingRulesAndGateModal({ open, onClose, state, now, onTriggerT
           </div>
           <button
             type="button"
-            className="vp-btn sm dark block"
+            className="vp-btn sm dark block inline-flex items-center justify-center gap-1.5"
             onClick={() => onTriggerExit && onTriggerExit()}
           >
-            🚗 Simulasikan Mobil Bayar QRIS &amp; Keluar Gate B
+            <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Simulasikan Mobil Bayar QRIS &amp; Keluar Gate B</span>
           </button>
         </div>
       </div>
 
       {/* Bagian Bawah: Tabel Ketentuan Resmi Sistem Parkir Apartemen */}
       <div style={{ maxHeight: 310, overflowY: 'auto', border: '1px solid var(--vp-line)', borderRadius: 14, padding: 14, background: '#fff' }}>
-        <h4 style={{ fontSize: 14.5, fontWeight: 750, marginBottom: 10 }}>
-          📌 5 Ketentuan Utama Sistem Smart Parking Velora Residence
+        <h4 className="inline-flex items-center gap-2" style={{ fontSize: 14.5, fontWeight: 750, marginBottom: 10 }}>
+          <ShieldCheck className="h-4 w-4 text-amber-800 shrink-0" aria-hidden="true" />
+          <span>5 Ketentuan Utama Sistem Smart Parking Velora Residence</span>
         </h4>
         <div className="vp-stack" style={{ gap: 10, fontSize: 12.5 }}>
           <div>

@@ -1,5 +1,28 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  AlertTriangle,
+  Box,
+  Camera,
+  CarFront,
+  Clock,
+  Crosshair,
+  Eye,
+  Lock,
+  Moon,
+  Pause,
+  Play,
+  Radar,
+  ShieldAlert,
+  Sparkles,
+  Sun,
+  Sunset,
+  Unlock,
+  Wrench,
+  Zap,
+  Star,
+} from 'lucide-react';
 import {
   SLOTS,
   SLOT_MAP,
@@ -16,14 +39,15 @@ import {
   metersOf,
 } from '../../lib/velora/layout';
 import { ARRIVE_MS, DEPART_MS, SLOT_STATUS_META } from '../../lib/velora/constants';
-import { slotView } from '../../lib/velora/selectors';
+import { clockSec, slotView } from '../../lib/velora/selectors';
 import { getVehicleSpec } from '../../lib/velora/specs';
-import { applyTimeLapseHour, tapIn } from '../../lib/velora/engine';
+import { applyTimeLapseHour, setBollard, tapIn } from '../../lib/velora/engine';
 import { setState, run } from '../../lib/velora/store';
-import { notify } from './ui';
+import { AnprViewfinder } from '../ui/anpr-viewfinder';
+import { Plate, notify } from './ui';
 
 // ============================================================================
-// BASEMENT MAP — Denah Interaktif 60fps Smooth Animation & Live Spec Overlay
+// BASEMENT MAP — Denah Interaktif 60fps Smooth Animation & Live Telemetry
 // ============================================================================
 
 const VIEWBOX_PRESETS = {
@@ -33,15 +57,27 @@ const VIEWBOX_PRESETS = {
   C: '880 40 310 470',
 };
 
+// Colorblind-safe semantic palette (distinct hues + distinct shapes)
 const TONE_COLOR = {
-  free: '#10b981',
-  occupied: '#c9a227',
-  warn: '#f59e0b',
-  danger: '#e5484d',
-  fault: '#64748b',
+  free: '#059669',
+  occupied: '#3D4247',
+  warn: '#D97706',
+  danger: '#DC2626',
+  fault: '#475569',
 };
 
-/** Cubic ease-in-out agar pergerakan mobil sangat halus saat mulai jalan & mengerem */
+function parseViewBox(vb) {
+  const parts = String(vb || VIEWBOX_PRESETS.all)
+    .trim()
+    .split(/\s+/)
+    .map(Number);
+  if (parts.length === 4 && parts.every(Number.isFinite)) {
+    return { x: parts[0], y: parts[1], w: parts[2], h: parts[3] };
+  }
+  return { x: 0, y: 0, w: 1200, h: 800 };
+}
+
+/** Cubic ease-in-out agar pergerakan mobil halus saat mulai jalan & mengerem */
 function easeInOutCubic(x) {
   const t = Math.min(1, Math.max(0, x));
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -49,7 +85,7 @@ function easeInOutCubic(x) {
 
 /** Interpolasi posisi (x, y, sudut) sepanjang polyline dengan sudut belok kurva halus & sudut roda depan */
 function pointAtProgress(points, rawProgress) {
-  if (!points || points.length === 0) return { x: 0, y: 0, angle: 0, steerAngle: 0 };
+  if (!points || points.length === 0) return { x: 0, y: 0, angle: 0, steerAngle: 0, segIndex: 0, segCount: 1 };
   const t = easeInOutCubic(rawProgress);
   if (points.length === 1 || t <= 0) {
     const dx = (points[1]?.[0] ?? points[0][0]) - points[0][0];
@@ -73,16 +109,15 @@ function pointAtProgress(points, rawProgress) {
       const y = seg.a[1] + (seg.b[1] - seg.a[1]) * r;
       let angle = seg.angle;
       let steerAngle = 0;
-      // Haluskan transisi sudut bodi & belokkan roda depan saat mendekati tikungan
       if (idx < segs.length - 1 && seg.len - target < 28) {
         const nextAngle = segs[idx + 1].angle;
-        let diff = ((nextAngle - seg.angle + 540) % 360) - 180;
+        const diff = ((nextAngle - seg.angle + 540) % 360) - 180;
         const blend = (1 - (seg.len - target) / 28) * 0.5;
         angle = seg.angle + diff * blend;
         steerAngle = Math.max(-24, Math.min(24, diff * 0.35));
       } else if (idx > 0 && target < 28) {
         const prevAngle = segs[idx - 1].angle;
-        let diff = ((seg.angle - prevAngle + 540) % 360) - 180;
+        const diff = ((seg.angle - prevAngle + 540) % 360) - 180;
         const blend = (1 - target / 28) * 0.5;
         angle = seg.angle - diff * blend;
         steerAngle = Math.max(-24, Math.min(24, diff * 0.3));
@@ -95,7 +130,52 @@ function pointAtProgress(points, rawProgress) {
   return { x: last[0], y: last[1], angle: 0, steerAngle: 0, segIndex: segs.length - 1, segCount: segs.length };
 }
 
-/** Ilustrasi Top-Down Mobil (4 Variasi Bodi: SUV, Sport Sedan, Compact EV, Luxury MPV + Roda Depan Belok, Lampu Sein & LiDAR) */
+/** Bentuk marker sensor non-warna-saja: circle (free), square (occupied), triangle (warn), diamond (danger), cross (fault) */
+function SensorShapeMarker({ cx, cy, tone, color, size = 3.8 }) {
+  if (tone === 'occupied') {
+    const s = size * 1.9;
+    return <rect x={cx - s / 2} y={cy - s / 2} width={s} height={s} rx="1" fill={color} stroke="#fff" strokeWidth="1" />;
+  }
+  if (tone === 'warn') {
+    const r = size * 1.25;
+    return (
+      <polygon
+        points={`${cx},${cy - r} ${cx + r},${cy + r * 0.85} ${cx - r},${cy + r * 0.85}`}
+        fill={color}
+        stroke="#fff"
+        strokeWidth="1"
+      />
+    );
+  }
+  if (tone === 'danger') {
+    const r = size * 1.3;
+    return (
+      <polygon
+        points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`}
+        fill={color}
+        stroke="#fff"
+        strokeWidth="1"
+      />
+    );
+  }
+  if (tone === 'fault') {
+    const r = size * 1.1;
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={r * 1.15} fill="#fff" stroke={color} strokeWidth="1" />
+        <path
+          d={`M${cx - r * 0.65} ${cy - r * 0.65} L${cx + r * 0.65} ${cy + r * 0.65} M${cx + r * 0.65} ${cy - r * 0.65} L${cx - r * 0.65} ${cy + r * 0.65}`}
+          stroke={color}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </g>
+    );
+  }
+  return <circle cx={cx} cy={cy} r={size} fill={color} stroke="#fff" strokeWidth="1" />;
+}
+
+/** Ilustrasi Top-Down Mobil (4 Variasi Bodi: SUV, Sport Sedan, Compact EV, Luxury MPV) */
 function TopDownCar({
   x,
   y,
@@ -108,9 +188,10 @@ function TopDownCar({
   reversing = false,
   lidarMode = false,
   steerAngle = 0,
+  reducedMotion = false,
 }) {
   const rot = facing === 'up' ? 180 : 0;
-  const stroke = alert ? '#e5484d' : highlight ? '#c9a227' : '#334155';
+  const stroke = alert ? '#DC2626' : highlight ? '#0f172a' : '#334155';
   const m = (model || '').toLowerCase();
   const bodyType =
     m.includes('air ev') || m.includes('brio') || m.includes('jazz')
@@ -129,9 +210,8 @@ function TopDownCar({
   return (
     <g
       transform={`translate(${x}, ${y}) rotate(${rot})`}
-      style={!moving ? { transition: 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
+      style={!moving && !reducedMotion ? { transition: 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
     >
-      {/* Ring LiDAR / Autonomous Perimeter (aktif saat mode Tesla LiDAR atau saat bergerak) */}
       {(lidarMode || moving) && (
         <ellipse
           cx="0"
@@ -139,14 +219,13 @@ function TopDownCar({
           rx={halfW + 7}
           ry={halfL + 7}
           fill="none"
-          stroke={alert ? '#ef4444' : moving ? '#c9a227' : '#10b981'}
+          stroke={alert ? '#DC2626' : moving ? '#D97706' : '#059669'}
           strokeWidth="1.4"
           strokeDasharray="5 4"
-          opacity="0.75"
+          opacity="0.78"
         />
       )}
 
-      {/* Sorot lampu depan saat mobil sedang bergerak */}
       {moving && (
         <g opacity="0.6">
           <polygon points={`${-halfW + 4},${halfL - 2} ${-halfW - 10},${halfL + 44} -3,${halfL + 44}`} fill="url(#headlightBeam)" />
@@ -154,7 +233,6 @@ function TopDownCar({
         </g>
       )}
 
-      {/* Bayangan */}
       <rect
         x={-halfW - 1}
         y={-halfL}
@@ -165,7 +243,6 @@ function TopDownCar({
         transform="translate(2.5, 3.5)"
       />
 
-      {/* 4 Roda (Roda depan dapat berbelok mengikuti sudut kemudi steerAngle!) */}
       <rect x={-halfW - 2.5} y={-halfL + 9} width="4" height="13" rx="2" fill="#0f172a" />
       <rect x={halfW - 1.5} y={-halfL + 9} width="4" height="13" rx="2" fill="#0f172a" />
       <rect
@@ -187,7 +264,6 @@ function TopDownCar({
         transform={steerAngle ? `rotate(${steerAngle}, ${halfW + 0.5}, ${halfL - 15.5})` : undefined}
       />
 
-      {/* Bodi Utama */}
       <rect
         x={-halfW}
         y={-halfL}
@@ -199,7 +275,6 @@ function TopDownCar({
         strokeWidth={highlight || alert ? 2.2 : 1.4}
       />
 
-      {/* Garis kap mesin */}
       <path
         d={`M${-halfW + 5} ${halfL - 20} L${-halfW + 7} ${halfL - 4} L${halfW - 7} ${halfL - 4} L${halfW - 5} ${halfL - 20}`}
         fill="none"
@@ -207,14 +282,8 @@ function TopDownCar({
         strokeWidth="1"
       />
 
-      {/* Kaca depan */}
-      <path
-        d={`M${-halfW + 4} 8 L${halfW - 4} 8 L${halfW - 7} 22 L${-halfW + 7} 22 Z`}
-        fill="#1e293b"
-        opacity="0.9"
-      />
+      <path d={`M${-halfW + 4} 8 L${halfW - 4} 8 L${halfW - 7} 22 L${-halfW + 7} 22 Z`} fill="#1e293b" opacity="0.9" />
 
-      {/* Atap Kabin (Panoramic Glass untuk Sedan/EV vs Roof Rail untuk SUV/MPV) */}
       <rect
         x={-halfW + 5}
         y={-halfL + 22}
@@ -232,29 +301,25 @@ function TopDownCar({
         </>
       )}
 
-      {/* Kaca belakang */}
       <path
         d={`M${-halfW + 6} ${-halfL + 12} L${halfW - 6} ${-halfL + 12} L${halfW - 5} ${-halfL + 21} L${-halfW + 5} ${-halfL + 21} Z`}
         fill="#1e293b"
         opacity="0.84"
       />
 
-      {/* Lampu depan */}
       <rect x={-halfW + 4} y={halfL - 3} width="7" height="2.5" rx="1" fill="#fef08a" />
       <rect x={halfW - 11} y={halfL - 3} width="7" height="2.5" rx="1" fill="#fef08a" />
 
-      {/* Lampu rem belakang & lampu mundur putih saat reversing */}
-      <rect x={-halfW + 4} y={-halfL + 0.5} width="8" height="2.8" rx="1" fill="#ef4444" />
-      <rect x={halfW - 12} y={-halfL + 0.5} width="8" height="2.8" rx="1" fill="#ef4444" />
+      <rect x={-halfW + 4} y={-halfL + 0.5} width="8" height="2.8" rx="1" fill="#DC2626" />
+      <rect x={halfW - 12} y={-halfL + 0.5} width="8" height="2.8" rx="1" fill="#DC2626" />
       {reversing && (
         <>
-          <circle cx={-halfW + 3} cy={-halfL + 2} r="3.2" fill="#f59e0b" className="blink" />
-          <circle cx={halfW - 3} cy={-halfL + 2} r="3.2" fill="#f59e0b" className="blink" />
+          <circle cx={-halfW + 3} cy={-halfL + 2} r="3.2" fill="#D97706" className={reducedMotion ? undefined : 'blink'} />
+          <circle cx={halfW - 3} cy={-halfL + 2} r="3.2" fill="#D97706" className={reducedMotion ? undefined : 'blink'} />
           <rect x="-6" y={-halfL - 2} width="12" height="2.5" rx="1" fill="#ffffff" />
         </>
       )}
 
-      {/* Spion kiri & kanan */}
       <rect x={-halfW - 3.5} y="10" width="3.5" height="6" rx="1.8" fill={color} stroke={stroke} strokeWidth="1" />
       <rect x={halfW} y="10" width="3.5" height="6" rx="1.8" fill={color} stroke={stroke} strokeWidth="1" />
     </g>
@@ -262,22 +327,60 @@ function TopDownCar({
 }
 
 /** Ilustrasi Top-Down Motor (SVG Vektor) */
-function TopDownMoto({ x, y, facing = 'down', color = '#334155', highlight = false, moving = false }) {
+function TopDownMoto({ x, y, facing = 'down', color = '#334155', highlight = false, moving = false, reducedMotion = false }) {
   const rot = facing === 'up' ? 180 : 0;
   return (
     <g
       transform={`translate(${x}, ${y}) rotate(${rot})`}
-      style={!moving ? { transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
+      style={!moving && !reducedMotion ? { transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } : undefined}
     >
       <rect x="-6" y="-20" width="12" height="40" rx="5" fill="rgba(15,23,42,0.15)" transform="translate(1.5, 2)" />
       <rect x="-2.5" y="-21" width="5" height="9" rx="2" fill="#0f172a" />
       <rect x="-2.5" y="12" width="5" height="9" rx="2" fill="#0f172a" />
-      <rect x="-5.5" y="-14" width="11" height="28" rx="5" fill={color} stroke={highlight ? '#c9a227' : '#0f172a'} strokeWidth="1.2" />
+      <rect x="-5.5" y="-14" width="11" height="28" rx="5" fill={color} stroke={highlight ? '#0f172a' : '#334155'} strokeWidth="1.2" />
       <rect x="-4" y="-9" width="8" height="14" rx="3" fill="#0f172a" />
       <line x1="-9" y1="9" x2="9" y2="9" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
       <circle cx="0" cy="13" r="2.2" fill="#fef08a" />
     </g>
   );
+}
+
+function parkToSlotAction(selectedView, state) {
+  if (!selectedView) return;
+  const ts = Date.now();
+  const carModels = ['Hyundai Ioniq 5', 'Toyota Corolla Cross', 'BMW 320i', 'Toyota Alphard'];
+  const pickModel =
+    selectedView.kind === 'moto'
+      ? 'Honda Vario 160'
+      : selectedView.special === 'ev'
+      ? ['Hyundai Ioniq 5', 'BYD Atto 3', 'Tesla Model 3'][Math.floor(Math.random() * 3)]
+      : carModels[Math.floor(Math.random() * carModels.length)];
+
+  let identifier =
+    selectedView.kind === 'moto'
+      ? `D ${1100 + Math.floor(Math.random() * 8800)} VLR`
+      : `B ${1100 + Math.floor(Math.random() * 8800)} VLR`;
+
+  if (selectedView.booking?.plate) {
+    identifier = selectedView.booking.plate;
+  } else if (selectedView.assigned) {
+    const ownerVeh =
+      selectedView.assigned.vehicles?.find((veh) => veh.type === selectedView.kind) ||
+      selectedView.assigned.vehicles?.[0];
+    const alreadyInside = (state?.sessions || []).some(
+      (ses) => ownerVeh && ses.plate.replace(/\s+/g, '') === ownerVeh.plate.replace(/\s+/g, '')
+    );
+    identifier = alreadyInside ? ownerVeh?.plate || selectedView.assigned.card : selectedView.assigned.card;
+  }
+
+  const res = run(tapIn, identifier, ts, {
+    vehicleType: selectedView.kind,
+    slotId: selectedView.id,
+    model: pickModel,
+    ev: selectedView.special === 'ev',
+    evCharging: selectedView.special === 'ev',
+  });
+  notify(res);
 }
 
 export default function BasementMap({
@@ -290,80 +393,298 @@ export default function BasementMap({
   walkSlotId = null,
   compact = false,
 }) {
+  const shouldReduceMotion = Boolean(useReducedMotion());
   const [hoverSlot, setHoverSlot] = useState(null);
-  const [rafNow, setRafNow] = useState(null);
+  const [rafTick, setRafTick] = useState(null);
   const [visualStyle, setVisualStyle] = useState('showroom'); // 'showroom' | 'lidar' | 'iso3d'
   const [timelapsePlaying, setTimelapsePlaying] = useState(false);
-  const iso3d = visualStyle === 'iso3d';
+  const [localZone, setLocalZone] = useState(zoneFilter);
+  const [followCar, setFollowCar] = useState(false);
+  const [anprManualOpen, setAnprManualOpen] = useState(false);
+  const [dismissedEventKey, setDismissedEventKey] = useState(null);
+  const [sensorInspectOpen, setSensorInspectOpen] = useState(false);
+
+  const camRef = useRef({ x: 0, y: 0, w: 1200, h: 800, initialized: false });
+
+  const activeZone = onZoneChange ? zoneFilter : localZone;
+  const handleZoneChange = onZoneChange || setLocalZone;
+  const iso3d = !shouldReduceMotion && visualStyle === 'iso3d';
   const lidarMode = visualStyle === 'lidar';
 
-  const movingSessions = state.sessions.filter((s) => s.phase === 'arriving' || s.phase === 'departing');
+  const rawSessions = state?.sessions;
+  const movingSessions = useMemo(
+    () => (rawSessions || []).filter((s) => s.phase === 'arriving' || s.phase === 'departing'),
+    [rawSessions]
+  );
   const hasMoving = movingSessions.length > 0;
+  const speed = Math.max(0.25, state?.sim?.speed || 1);
 
-  // Auto-play Time-Lapse 24 jam (ringan: 1 step tiap 900ms, berhenti saat di-pause)
+  // Auto-play Time-Lapse 24 jam
   useEffect(() => {
-    if (!timelapsePlaying) return;
+    if (!timelapsePlaying) return undefined;
+    const stepMs = shouldReduceMotion ? 1400 : 900;
     const timer = setInterval(() => {
       setState((prev) => {
         const nextHour = ((prev.sim?.timelapseHour ?? new Date().getHours()) + 1) % 24;
         return applyTimeLapseHour(prev, nextHour, Date.now());
       });
-    }, 900);
+    }, stepMs);
     return () => clearInterval(timer);
-  }, [timelapsePlaying]);
+  }, [timelapsePlaying, shouldReduceMotion]);
 
-  // 60fps requestAnimationFrame loop saat ada mobil bergerak masuk/keluar!
+  // 60fps requestAnimationFrame loop (dithrottle ke ~350ms saat Reduce Motion aktif)
   useEffect(() => {
     if (!hasMoving) {
-      setRafNow(null);
-      return;
+      camRef.current.initialized = false;
+      return undefined;
     }
+
+    if (shouldReduceMotion) {
+      const timer = setInterval(() => {
+        setRafTick({ now: Date.now(), followBox: null });
+      }, 350);
+      return () => clearInterval(timer);
+    }
+
     let frameId;
+    const presetBox = parseViewBox(VIEWBOX_PRESETS[activeZone] || VIEWBOX_PRESETS.all);
+
     const loop = () => {
-      setRafNow(Date.now());
+      const ts = Date.now();
+      let followBox = null;
+
+      if (followCar && movingSessions[0]) {
+        const ses = movingSessions[0];
+        const slot = SLOT_MAP[ses.slotId];
+        if (slot) {
+          const dur = (ses.phase === 'arriving' ? ARRIVE_MS : DEPART_MS) / speed;
+          const progress = Math.min(1, Math.max(0, (ts - ses.phaseAt) / dur));
+          const pts = ses.phase === 'arriving' ? arrivalPoints(slot) : departurePoints(slot);
+          const pos = pointAtProgress(pts, progress);
+          const tw = 540;
+          const th = 360;
+          const tx = Math.max(0, Math.min(1200 - tw, pos.x - tw / 2));
+          const ty = Math.max(0, Math.min(800 - th, pos.y - th / 2));
+
+          if (!camRef.current.initialized) {
+            camRef.current = { ...presetBox, initialized: true };
+          }
+          const c = camRef.current;
+          const alpha = 0.14;
+          c.x += (tx - c.x) * alpha;
+          c.y += (ty - c.y) * alpha;
+          c.w += (tw - c.w) * alpha;
+          c.h += (th - c.h) * alpha;
+          followBox = `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`;
+        }
+      } else {
+        camRef.current.initialized = false;
+      }
+
+      setRafTick({ now: ts, followBox });
       frameId = requestAnimationFrame(loop);
     };
+
     frameId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frameId);
-  }, [hasMoving]);
+  }, [hasMoving, shouldReduceMotion, followCar, activeZone, movingSessions, speed]);
 
-  const currentNow = rafNow || now || state.lastTickAt || Date.now();
-  const speed = Math.max(0.25, state.sim?.speed || 1);
-  const viewBox = VIEWBOX_PRESETS[zoneFilter] || VIEWBOX_PRESETS.all;
+  const currentNow = (hasMoving && rafTick?.now ? rafTick.now : null) || now || state.lastTickAt || 0;
+  const viewBox =
+    !shouldReduceMotion && followCar && hasMoving && rafTick?.followBox
+      ? rafTick.followBox
+      : VIEWBOX_PRESETS[activeZone] || VIEWBOX_PRESETS.all;
 
   const walkSlot = walkSlotId ? SLOT_MAP[walkSlotId] : null;
   const walkPts = walkSlot ? walkPoints(walkSlot) : null;
 
+  // Live ANPR Event Listener (state.gate.lastEventA / lastEventB)
+  const evA = state?.gate?.lastEventA || null;
+  const evB = state?.gate?.lastEventB || null;
+  let latestGate = 'A';
+  let latestEvent = evA;
+  if (evA && evB) {
+    if ((evB.at || 0) >= (evA.at || 0)) {
+      latestGate = 'B';
+      latestEvent = evB;
+    }
+  } else if (evB) {
+    latestGate = 'B';
+    latestEvent = evB;
+  }
+
+  const isRecentGateEvent = Boolean(
+    latestEvent?.at && currentNow > 0 && currentNow - latestEvent.at < 7000 && currentNow - latestEvent.at > -5000
+  );
+  const latestEventKey = latestEvent
+    ? `${latestGate}:${latestEvent.at}:${latestEvent.plate}:${latestEvent.status}`
+    : null;
+  const anprOpen = !compact && (anprManualOpen || (isRecentGateEvent && latestEventKey !== dismissedEventKey));
+
+  const gateAMaint = Boolean(state?.gate?.aMaintenance);
+  const gateBMaint = Boolean(state?.gate?.bMaintenance);
+  const gateAOpen = !gateAMaint && state?.gate?.a === 'open';
+  const gateBOpen = !gateBMaint && state?.gate?.b === 'open';
+
+  const selectedView = selectedSlot && SLOT_MAP[selectedSlot] ? slotView(state, selectedSlot, currentNow) : null;
+  const selectedMeta = selectedView ? SLOT_STATUS_META[selectedView.status] || SLOT_STATUS_META.EMPTY : null;
+  const canParkSelected = Boolean(
+    selectedView && !selectedView.occupied && !selectedView.session && selectedView.status !== 'FAULT'
+  );
+  const selectedSpec = selectedView
+    ? getVehicleSpec(selectedView.session?.model || '', selectedView.kind, selectedView.distance)
+    : null;
+
+  const activeMotoDetail =
+    hoverSlot?.kind === 'moto'
+      ? hoverSlot
+      : selectedView?.kind === 'moto'
+      ? selectedView
+      : null;
+
+  const currentHour = state.sim?.timelapseHour ?? new Date(currentNow || 0).getHours();
+
+  const renderTimelapsePeriod = (h) => {
+    if (h >= 0 && h <= 5) {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <Moon size={13} aria-hidden="true" />
+          <span>Dini Hari — Penghuni Istirahat (~94% Penuh)</span>
+        </span>
+      );
+    }
+    if (h >= 6 && h <= 9) {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <Sunset size={13} aria-hidden="true" />
+          <span>Rush Pagi — Penghuni Berangkat Kerja</span>
+        </span>
+      );
+    }
+    if (h >= 10 && h <= 15) {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <Sun size={13} aria-hidden="true" />
+          <span>Siang Lengang — Waktu Terbaik Tamu &amp; Kurir (~42% Terisi)</span>
+        </span>
+      );
+    }
+    if (h >= 16 && h <= 18) {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <Sunset size={13} aria-hidden="true" />
+          <span>Sore Hari — Penghuni Mulai Pulang</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <AlertTriangle size={13} aria-hidden="true" />
+        <span>Jam Puncak Malam — Penghuni di Rumah (~95% Penuh)</span>
+      </span>
+    );
+  };
+
+  const handleParkToSelectedSlot = () => parkToSlotAction(selectedView, state);
+
   return (
-    <div>
-      {onZoneChange && (
-        <div className="vp-between" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
-          <div>
-            <h2 className="vp-card-title" style={{ fontSize: 19 }}>Velora Residence Parking — Basement B1</h2>
-            <p className="vp-card-sub">
-              Klik slot untuk melihat spesifikasi kendaraan, radar sensor ultrasonik (cm), atau simulasi keluar-masuk mobil.
-            </p>
-          </div>
-          <div className="vp-row wrap" style={{ gap: 8 }}>
+    <div style={{ minWidth: 0 }}>
+      {!compact && (
+        <div className="vp-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+          {onZoneChange ? (
+            <div style={{ minWidth: 0 }}>
+              <h2 className="vp-card-title" style={{ fontSize: 19 }}>Velora Residence Parking — Basement B1</h2>
+              <p className="vp-card-sub">
+                Klik slot untuk melihat spesifikasi kendaraan, radar sensor ultrasonik (cm), atau simulasi parkir langsung ke slot.
+              </p>
+            </div>
+          ) : (
+            <div className="vp-row wrap" style={{ gap: 6 }}>
+              <span className="vp-chip" style={{ fontWeight: 700 }}>
+                Denah Interaktif B1 (80 Slot)
+              </span>
+              {(gateAMaint || gateBMaint) && (
+                <span className="vp-chip warn">
+                  <Wrench size={12} aria-hidden="true" />
+                  <span>
+                    {gateAMaint && gateBMaint
+                      ? 'Gate A & B Maintenance'
+                      : gateAMaint
+                      ? 'Gate A Maintenance'
+                      : 'Gate B Maintenance'}
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="vp-row wrap" style={{ gap: 8, maxWidth: '100%' }}>
             <button
               type="button"
               className="vp-btn sm gold"
               onClick={() => {
-                onZoneChange('all');
+                handleZoneChange('all');
                 const models = ['Hyundai Ioniq 5', 'BMW 320i', 'Toyota Alphard', 'Wuling Air EV'];
                 const pickModel = models[Math.floor(Math.random() * models.length)];
                 const res = run(
                   tapIn,
                   `B ${1100 + Math.floor(Math.random() * 8800)} VLR`,
-                  currentNow,
+                  Date.now(),
                   { vehicleType: 'car', model: pickModel }
                 );
                 notify(res);
                 if (res?.slotId && onSelectSlot) onSelectSlot(res.slotId);
               }}
-              title="Jalankan animasi 60fps mobil masuk dari Gate A hingga manuver parkir mundur ke slot"
+              title="Jalankan animasi mobil masuk dari Gate A hingga manuver parkir mundur ke slot"
             >
-              🎬 Uji Animasi Parkir Mulus
+              <Play size={14} aria-hidden="true" />
+              <span>Uji Animasi Parkir</span>
+            </button>
+
+            <button
+              type="button"
+              className={`vp-btn sm ${anprOpen ? 'dark' : ''}`}
+              aria-pressed={anprOpen}
+              onClick={() => {
+                if (anprOpen) {
+                  setAnprManualOpen(false);
+                  if (latestEventKey) setDismissedEventKey(latestEventKey);
+                } else {
+                  setAnprManualOpen(true);
+                }
+              }}
+              title="Tampilkan atau sembunyikan live viewfinder kamera ANPR Gate A/B"
+            >
+              <Camera size={14} aria-hidden="true" />
+              <span>Kamera ANPR</span>
+              {isRecentGateEvent && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    display: 'inline-block',
+                  }}
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`vp-btn sm ${!shouldReduceMotion && followCar ? 'green' : ''}`}
+              aria-pressed={!shouldReduceMotion && followCar}
+              disabled={shouldReduceMotion}
+              onClick={() => setFollowCar((f) => !f)}
+              title={
+                shouldReduceMotion
+                  ? 'Dinonaktifkan otomatis saat mode Reduce Motion aktif'
+                  : 'Zoom dan ikuti kendaraan yang sedang bergerak menuju slot'
+              }
+            >
+              <Crosshair size={14} aria-hidden="true" />
+              <span>Follow Mobil</span>
             </button>
 
             <div className="vp-seg" role="group" aria-label="Pilih gaya visual animasi">
@@ -371,36 +692,68 @@ export default function BasementMap({
                 type="button"
                 className={visualStyle === 'showroom' ? 'active' : ''}
                 onClick={() => setVisualStyle('showroom')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
               >
-                ✨ Showroom 2D
+                <Sparkles size={13} aria-hidden="true" />
+                <span>Showroom 2D</span>
               </button>
               <button
                 type="button"
                 className={visualStyle === 'lidar' ? 'active' : ''}
                 onClick={() => setVisualStyle('lidar')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
               >
-                📡 Tesla LiDAR
+                <Radar size={13} aria-hidden="true" />
+                <span>Tesla LiDAR</span>
               </button>
               <button
                 type="button"
                 className={visualStyle === 'iso3d' ? 'active' : ''}
+                disabled={shouldReduceMotion}
                 onClick={() => setVisualStyle('iso3d')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                title={shouldReduceMotion ? 'Tilt 2.5D dinonaktifkan saat Reduce Motion aktif' : 'Tampilan perspektif 2.5D'}
               >
-                🧊 2.5D Tilt
+                <Box size={13} aria-hidden="true" />
+                <span>2.5D Tilt</span>
               </button>
             </div>
 
             <div className="vp-seg" role="tablist" aria-label="Pilih zona parkir">
-              <button className={zoneFilter === 'A' ? 'active' : ''} onClick={() => onZoneChange('A')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeZone === 'A'}
+                className={activeZone === 'A' ? 'active' : ''}
+                onClick={() => handleZoneChange('A')}
+              >
                 Zone A (Cars)
               </button>
-              <button className={zoneFilter === 'B' ? 'active' : ''} onClick={() => onZoneChange('B')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeZone === 'B'}
+                className={activeZone === 'B' ? 'active' : ''}
+                onClick={() => handleZoneChange('B')}
+              >
                 Zone B (Visitor &amp; EV)
               </button>
-              <button className={zoneFilter === 'C' ? 'active' : ''} onClick={() => onZoneChange('C')}>
-                Zone C (Motorcycle Pod)
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeZone === 'C'}
+                className={activeZone === 'C' ? 'active' : ''}
+                onClick={() => handleZoneChange('C')}
+              >
+                Zone C (Moto Pod)
               </button>
-              <button className={zoneFilter === 'all' ? 'active' : ''} onClick={() => onZoneChange('all')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeZone === 'all'}
+                className={activeZone === 'all' ? 'active' : ''}
+                onClick={() => handleZoneChange('all')}
+              >
                 All Basement
               </button>
             </div>
@@ -408,20 +761,50 @@ export default function BasementMap({
         </div>
       )}
 
+      {/* Live ANPR Viewfinder Panel (muncul otomatis saat gate event < 7 detik atau via tombol Kamera ANPR) */}
+      {!compact && (
+        <div style={{ marginBottom: anprOpen ? 12 : 0 }}>
+          <AnprViewfinder
+            gateLabel={latestGate === 'B' ? 'GATE B • EXIT' : 'GATE A • ENTRY'}
+            plate={
+              latestEvent?.plate ||
+              (gateAMaint ? 'MAINTENANCE' : state?.gate?.lastPlateA || 'STANDBY')
+            }
+            status={
+              latestEvent?.status ||
+              (gateAMaint ? 'DENIED_MAINT' : 'GRANTED')
+            }
+            reason={
+              latestEvent?.reason ||
+              (gateAMaint
+                ? state?.gate?.aMaintenanceReason || 'Gate A dalam mode maintenance operator.'
+                : 'Kamera ANPR aktif memantau pembacaan plat nomor di Gate A & B.')
+            }
+            confidence={latestEvent?.confidence ?? 99.4}
+            open={anprOpen}
+            timestampText={latestEvent?.at ? clockSec(latestEvent.at) : undefined}
+            onDismiss={() => {
+              setAnprManualOpen(false);
+              if (latestEventKey) setDismissedEventKey(latestEventKey);
+            }}
+          />
+        </div>
+      )}
+
       <div className={`vp-map-wrap ${iso3d ? 'iso-3d' : ''}`}>
         <svg className="vp-map" viewBox={viewBox} aria-label="Denah interaktif Basement B1 Velora Park">
           <defs>
             <linearGradient id="slotSelectedGreen" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#10b981" stopOpacity="0.32" />
-              <stop offset="1" stopColor="#10b981" stopOpacity="0.82" />
+              <stop offset="0" stopColor="#059669" stopOpacity="0.22" />
+              <stop offset="1" stopColor="#059669" stopOpacity="0.58" />
             </linearGradient>
-            <linearGradient id="slotSelectedGold" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#f5d76e" stopOpacity="0.28" />
-              <stop offset="1" stopColor="#c9a227" stopOpacity="0.65" />
+            <linearGradient id="slotSelectedGraphite" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#cbd5e1" stopOpacity="0.45" />
+              <stop offset="1" stopColor="#475569" stopOpacity="0.45" />
             </linearGradient>
             <linearGradient id="slotAlertRed" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ef4444" stopOpacity="0.2" />
-              <stop offset="1" stopColor="#ef4444" stopOpacity="0.58" />
+              <stop offset="0" stopColor="#DC2626" stopOpacity="0.16" />
+              <stop offset="1" stopColor="#DC2626" stopOpacity="0.42" />
             </linearGradient>
             <linearGradient id="headlightBeam" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#fef08a" stopOpacity="0.75" />
@@ -429,6 +812,10 @@ export default function BasementMap({
             </linearGradient>
             <pattern id="wallHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="8" stroke="#94a3b8" strokeWidth="2" />
+            </pattern>
+            <pattern id="maintHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="10" height="10" fill="#fef3c7" />
+              <line x1="0" y1="0" x2="0" y2="10" stroke="#f59e0b" strokeWidth="3" opacity="0.45" />
             </pattern>
           </defs>
 
@@ -463,27 +850,93 @@ export default function BasementMap({
           ))}
 
           {/* Label Zona */}
-          <text x="165" y="62" fontSize="13" fontWeight="700" fill="#334155">
+          <text x="165" y="62" fontSize="13" fontWeight="700" fill="#1e293b">
             ZONE A — RESIDENT DEDICATED &amp; VIP (A01–A20)
           </text>
-          <text x="165" y="424" fontSize="13" fontWeight="700" fill="#334155">
+          <text x="165" y="424" fontSize="13" fontWeight="700" fill="#1e293b">
             ZONE B — VISITOR, EV CHARGING &amp; ACCESSIBLE (B01–B20)
           </text>
-          <text x="920" y="56" fontSize="13" fontWeight="700" fill="#334155">
-            ZONE C — MOTORCYCLE SMART POD (C01–C40)
+          <text x="905" y="56" fontSize="12.5" fontWeight="700" fill="#1e293b">
+            ZONE C — MOTORCYCLE POD (C01–C40)
           </text>
 
-          {/* RAMP ENTRY (Gate A) + Loop Detector + Laser ANPR + LED Matrix */}
-          <g>
-            <rect x={ENTRY.x} y={ENTRY.y} width={ENTRY.w} height={ENTRY.h} rx="12" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
-            {/* Papan LED Matrix Gate A */}
-            <rect x={ENTRY.x + 8} y={ENTRY.y + 8} width={ENTRY.w - 16} height="22" rx="6" fill="#090e1a" />
-            <text x={ENTRY.x + 60} y={ENTRY.y + 22} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#22c55e">
-              {state.gate.a === 'open' ? `🟢 IN: ${state.gate.lastPlateA || 'VALID'}` : 'GATE A • READY'}
+          {/* Header Aisle Zone C (>= 11px) untuk keterbacaan slot motor */}
+          <g aria-hidden="true">
+            <rect x="955" y="136" width="170" height="20" rx="5" fill="#ffffff" stroke="#cbd5e1" />
+            <polygon points="971,142 976,150 966,150" fill="#0f172a" />
+            <text x="1046" y="150" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">
+              BARIS C01–C10
             </text>
+            <rect x="955" y="162" width="170" height="20" rx="5" fill="#ffffff" stroke="#cbd5e1" />
+            <polygon points="966,168 976,168 971,176" fill="#0f172a" />
+            <text x="1046" y="176" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">
+              BARIS C11–C20
+            </text>
+
+            <rect x="955" y="356" width="170" height="20" rx="5" fill="#ffffff" stroke="#cbd5e1" />
+            <polygon points="971,362 976,370 966,370" fill="#0f172a" />
+            <text x="1046" y="370" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">
+              BARIS C21–C30
+            </text>
+            <rect x="955" y="382" width="170" height="20" rx="5" fill="#ffffff" stroke="#cbd5e1" />
+            <polygon points="966,388 976,388 971,396" fill="#0f172a" />
+            <text x="1046" y="396" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">
+              BARIS C31–C40
+            </text>
+          </g>
+
+          {/* RAMP ENTRY (Gate A) + Loop Detector + Laser ANPR + LED Matrix + Maintenance State */}
+          <g>
+            <rect
+              x={ENTRY.x}
+              y={ENTRY.y}
+              width={ENTRY.w}
+              height={ENTRY.h}
+              rx="12"
+              fill={gateAMaint ? 'url(#maintHatch)' : '#fff'}
+              stroke={gateAMaint ? '#D97706' : '#cbd5e1'}
+              strokeWidth={gateAMaint ? 2.2 : 1.5}
+            />
+            {/* Papan LED Matrix Gate A */}
+            <rect
+              x={ENTRY.x + 8}
+              y={ENTRY.y + 8}
+              width={ENTRY.w - 16}
+              height="22"
+              rx="6"
+              fill={gateAMaint ? '#451a03' : '#090e1a'}
+              stroke={gateAMaint ? '#f59e0b' : 'none'}
+              strokeWidth="1"
+            />
+            {gateAMaint ? (
+              <g>
+                <polygon
+                  points={`${ENTRY.x + 19},${ENTRY.y + 13} ${ENTRY.x + 24},${ENTRY.y + 23} ${ENTRY.x + 14},${ENTRY.y + 23}`}
+                  fill="#fbbf24"
+                />
+                <text x={ENTRY.x + 68} y={ENTRY.y + 22} textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#fbbf24">
+                  MAINTENANCE
+                </text>
+              </g>
+            ) : (
+              <g>
+                <circle cx={ENTRY.x + 16} cy={ENTRY.y + 19} r="3" fill={gateAOpen ? '#22c55e' : '#64748b'} />
+                <text
+                  x={ENTRY.x + 64}
+                  y={ENTRY.y + 22}
+                  textAnchor="middle"
+                  fontSize="8.8"
+                  fontWeight="800"
+                  fill={gateAOpen ? '#22c55e' : '#e2e8f0'}
+                >
+                  {gateAOpen ? `IN: ${state.gate.lastPlateA || 'VALID'}` : 'GATE A • READY'}
+                </text>
+              </g>
+            )}
             <text x={ENTRY.x + 60} y={ENTRY.y + 44} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#475569">
               ANPR &amp; Access Pass
             </text>
+
             {/* Inductive Loop Detector Coil */}
             <rect
               x={ENTRY.x + 28}
@@ -491,38 +944,51 @@ export default function BasementMap({
               width="64"
               height="34"
               rx="6"
-              fill={state.gate.a === 'open' ? 'rgba(16,185,129,0.18)' : 'none'}
-              stroke={state.gate.a === 'open' ? '#10b981' : '#94a3b8'}
+              fill={gateAMaint ? 'rgba(217,119,6,0.12)' : gateAOpen ? 'rgba(5,150,105,0.18)' : 'none'}
+              stroke={gateAMaint ? '#D97706' : gateAOpen ? '#059669' : '#94a3b8'}
               strokeWidth="1.5"
               strokeDasharray="4 3"
             />
-            <text x={ENTRY.x + 60} y={ENTRY.y + 102} textAnchor="middle" fontSize="8" fontWeight="700" fill="#64748b">
-              LOOP SENSOR
+            <text x={ENTRY.x + 60} y={ENTRY.y + 102} textAnchor="middle" fontSize="8" fontWeight="700" fill="#475569">
+              {gateAMaint ? 'LOCKED' : 'LOOP SENSOR'}
             </text>
-            {/* Sorot Laser Kamera ANPR saat Gate A Terbuka */}
-            {state.gate.a === 'open' && (
-              <polygon
-                points="138,142 58,92 122,92"
-                fill="rgba(16,185,129,0.28)"
-                stroke="#10b981"
-                strokeWidth="1"
-                strokeDasharray="3 2"
-              />
+
+            {gateAMaint ? (
+              <g transform={`translate(${ENTRY.x + 60}, ${ENTRY.y + 132})`}>
+                <rect x="-48" y="-11" width="96" height="20" rx="6" fill="#78350f" stroke="#fbbf24" strokeWidth="1" />
+                <polygon points="-38,-6 -33,4 -43,4" fill="#fbbf24" />
+                <text x="6" y="3" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#fff">
+                  MAINTENANCE
+                </text>
+              </g>
+            ) : (
+              <>
+                {gateAOpen && (
+                  <polygon
+                    points="138,142 58,92 122,92"
+                    fill="rgba(5,150,105,0.28)"
+                    stroke="#059669"
+                    strokeWidth="1"
+                    strokeDasharray="3 2"
+                  />
+                )}
+                <path d="M90 55 L90 155 M82 145 L90 156 L98 145" stroke="#059669" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.65" />
+              </>
             )}
-            <path d="M90 55 L90 155 M82 145 L90 156 L98 145" stroke="#10b981" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.6" />
-            {/* Palang Barrier Gate A dengan Spring Bounce */}
+
+            {/* Palang Barrier Gate A */}
             <circle cx="44" cy={ENTRY.gateY} r="6" fill="#0f172a" />
             <line
-              className="vp-gate-arm"
+              className={shouldReduceMotion ? undefined : 'vp-gate-arm'}
               x1="44"
               y1={ENTRY.gateY}
-              x2={state.gate.a === 'open' ? 54 : 136}
-              y2={state.gate.a === 'open' ? ENTRY.gateY - 46 : ENTRY.gateY}
-              stroke="#e5484d"
+              x2={gateAOpen ? 54 : 136}
+              y2={gateAOpen ? ENTRY.gateY - 46 : ENTRY.gateY}
+              stroke={gateAMaint ? '#D97706' : '#DC2626'}
               strokeWidth="5.5"
               strokeLinecap="round"
             />
-            <circle cx="136" cy={ENTRY.gateY - 12} r="5" fill={state.gate.a === 'open' ? '#10b981' : '#e5484d'} />
+            <circle cx="136" cy={ENTRY.gateY - 12} r="5" fill={gateAMaint ? '#D97706' : gateAOpen ? '#059669' : '#DC2626'} />
           </g>
 
           {/* LIFT LOBBY */}
@@ -532,36 +998,46 @@ export default function BasementMap({
             <rect x={LIFT.x + 66} y={LIFT.y + 42} width="40" height="44" rx="6" fill="#f8fafc" stroke="#94a3b8" />
             <text x={LIFT.x + 34} y={LIFT.y + 68} textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">LIFT 1</text>
             <text x={LIFT.x + 86} y={LIFT.y + 68} textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">LIFT 2</text>
-            <text x={LIFT.x + 60} y={LIFT.y + 24} textAnchor="middle" fontSize="11" fontWeight="800" fill="#8a6d0b">
+            <text x={LIFT.x + 60} y={LIFT.y + 24} textAnchor="middle" fontSize="11" fontWeight="800" fill="#78350f">
               LIFT LOBBY B1
             </text>
-            <text x={LIFT.x + 60} y={LIFT.y + 112} textAnchor="middle" fontSize="10" fill="#64748b">
+            <text x={LIFT.x + 60} y={LIFT.y + 112} textAnchor="middle" fontSize="10" fill="#475569">
               Tower A &amp; B Access
             </text>
-            <rect x={LIFT.x + 16} y={LIFT.y + 132} width="88" height="26" rx="8" fill="#f1fbf7" stroke="#9de3c8" />
+            <rect x={LIFT.x + 16} y={LIFT.y + 132} width="88" height="26" rx="8" fill="#ecfdf5" stroke="#6ee7b7" />
             <text x={LIFT.x + 60} y={LIFT.y + 149} textAnchor="middle" fontSize="10" fontWeight="700" fill="#047857">
               Kiosk Wayfinding
             </text>
-            <text x={LIFT.x + 60} y={LIFT.y + 186} textAnchor="middle" fontSize="9.5" fill="#64748b">
+            <text x={LIFT.x + 60} y={LIFT.y + 186} textAnchor="middle" fontSize="9.5" fill="#475569">
               Pintu Utara &amp; Selatan
             </text>
           </g>
 
-          {/* RAMP EXIT (Gate B) + Loop Detector + Laser ANPR + LED Matrix */}
+          {/* RAMP EXIT (Gate B) + Loop Detector + Laser ANPR + LED Matrix + Maintenance State */}
           <g>
-            <rect x={EXIT.x} y={EXIT.y} width={EXIT.w} height={EXIT.h} rx="12" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
+            <rect
+              x={EXIT.x}
+              y={EXIT.y}
+              width={EXIT.w}
+              height={EXIT.h}
+              rx="12"
+              fill={gateBMaint ? 'url(#maintHatch)' : '#fff'}
+              stroke={gateBMaint ? '#D97706' : '#cbd5e1'}
+              strokeWidth={gateBMaint ? 2.2 : 1.5}
+            />
             <circle cx="44" cy={EXIT.gateY} r="6" fill="#0f172a" />
             <line
-              className="vp-gate-arm"
+              className={shouldReduceMotion ? undefined : 'vp-gate-arm'}
               x1="44"
               y1={EXIT.gateY}
-              x2={state.gate.b === 'open' ? 54 : 136}
-              y2={state.gate.b === 'open' ? EXIT.gateY - 44 : EXIT.gateY}
-              stroke="#e5484d"
+              x2={gateBOpen ? 54 : 136}
+              y2={gateBOpen ? EXIT.gateY - 44 : EXIT.gateY}
+              stroke={gateBMaint ? '#D97706' : '#DC2626'}
               strokeWidth="5.5"
               strokeLinecap="round"
             />
-            <circle cx="136" cy={EXIT.gateY + 12} r="5" fill={state.gate.b === 'open' ? '#10b981' : '#e5484d'} />
+            <circle cx="136" cy={EXIT.gateY + 12} r="5" fill={gateBMaint ? '#D97706' : gateBOpen ? '#059669' : '#DC2626'} />
+
             {/* Loop Detector Exit */}
             <rect
               x={EXIT.x + 28}
@@ -569,67 +1045,112 @@ export default function BasementMap({
               width="64"
               height="32"
               rx="6"
-              fill={state.gate.b === 'open' ? 'rgba(201,162,39,0.22)' : 'none'}
-              stroke={state.gate.b === 'open' ? '#c9a227' : '#94a3b8'}
+              fill={gateBMaint ? 'rgba(217,119,6,0.14)' : gateBOpen ? 'rgba(5,150,105,0.18)' : 'none'}
+              stroke={gateBMaint ? '#D97706' : gateBOpen ? '#059669' : '#94a3b8'}
               strokeWidth="1.5"
               strokeDasharray="4 3"
             />
-            {state.gate.b === 'open' && (
-              <polygon
-                points="138,660 58,690 122,690"
-                fill="rgba(16,185,129,0.28)"
-                stroke="#10b981"
-                strokeWidth="1"
-                strokeDasharray="3 2"
-              />
+            {gateBMaint ? (
+              <g transform={`translate(${EXIT.x + 60}, ${EXIT.y + 82})`}>
+                <rect x="-48" y="-11" width="96" height="20" rx="6" fill="#78350f" stroke="#fbbf24" strokeWidth="1" />
+                <polygon points="-38,-6 -33,4 -43,4" fill="#fbbf24" />
+                <text x="6" y="3" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#fff">
+                  MAINTENANCE
+                </text>
+              </g>
+            ) : (
+              <>
+                {gateBOpen && (
+                  <polygon
+                    points="138,660 58,690 122,690"
+                    fill="rgba(5,150,105,0.28)"
+                    stroke="#059669"
+                    strokeWidth="1"
+                    strokeDasharray="3 2"
+                  />
+                )}
+                <path d="M90 668 L90 735 M82 725 L90 736 L98 725" stroke="#0f172a" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.55" />
+              </>
             )}
-            <path d="M90 668 L90 735 M82 725 L90 736 L98 725" stroke="#c9a227" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.65" />
+
             {/* Papan LED Matrix Gate B */}
-            <rect x={EXIT.x + 8} y={EXIT.y + 108} width={EXIT.w - 16} height="22" rx="6" fill="#090e1a" />
-            <text x={EXIT.x + 60} y={EXIT.y + 122} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#22c55e">
-              {state.gate.b === 'open' ? `🟢 OUT: ${state.gate.lastPlateB || 'LUNAS'}` : 'GATE B • QRIS EXIT'}
-            </text>
+            <rect
+              x={EXIT.x + 8}
+              y={EXIT.y + 108}
+              width={EXIT.w - 16}
+              height="22"
+              rx="6"
+              fill={gateBMaint ? '#451a03' : '#090e1a'}
+              stroke={gateBMaint ? '#f59e0b' : 'none'}
+              strokeWidth="1"
+            />
+            {gateBMaint ? (
+              <g>
+                <polygon
+                  points={`${EXIT.x + 19},${EXIT.y + 113} ${EXIT.x + 24},${EXIT.y + 123} ${EXIT.x + 14},${EXIT.y + 123}`}
+                  fill="#fbbf24"
+                />
+                <text x={EXIT.x + 68} y={EXIT.y + 122} textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#fbbf24">
+                  MAINTENANCE
+                </text>
+              </g>
+            ) : (
+              <g>
+                <circle cx={EXIT.x + 16} cy={EXIT.y + 119} r="3" fill={gateBOpen ? '#22c55e' : '#64748b'} />
+                <text
+                  x={EXIT.x + 64}
+                  y={EXIT.y + 122}
+                  textAnchor="middle"
+                  fontSize="8.8"
+                  fontWeight="800"
+                  fill={gateBOpen ? '#22c55e' : '#e2e8f0'}
+                >
+                  {gateBOpen ? `OUT: ${state.gate.lastPlateB || 'LUNAS'}` : 'GATE B • QRIS EXIT'}
+                </text>
+              </g>
+            )}
           </g>
 
-          {/* Info Panel Kanan Bawah */}
+          {/* Info Panel Kanan Bawah — Colorblind-safe Shapes & Legends */}
           <g transform="translate(915, 515)">
-            <rect x="0" y="0" width="250" height="245" rx="16" fill="#fff" stroke="#e2e8f0" />
+            <rect x="0" y="0" width="250" height="245" rx="16" fill="#fff" stroke="#cbd5e1" />
             <text x="18" y="28" fontSize="12" fontWeight="800" fill="#0f172a">
               TELEMETRI SENSOR ULTRASONIK
             </text>
-            <text x="18" y="46" fontSize="10.5" fill="#64748b">
+            <text x="18" y="46" fontSize="10.5" fill="#475569">
               Sensor dipasang di dinding belakang slot
             </text>
             {[
-              ['#10b981', '> 180 cm', 'KOSONG (Echo jauh)'],
-              ['#f59e0b', '140–180 cm', 'BELUM MASUK PENUH'],
-              ['#c9a227', '40–140 cm', 'TERPARKIR IDEAL (Aman)'],
-              ['#f59e0b', '25–40 cm', 'MEPET DINDING (Hati-hati)'],
-              ['#e5484d', '< 25 cm', 'BAHAYA! Terlalu dekat dinding'],
-            ].map(([c, range, desc], idx) => (
-              <g key={range} transform={`translate(18, ${68 + idx * 30})`}>
-                <circle cx="7" cy="-4" r="6" fill={c} />
+              ['free', '#059669', '> 180 cm', 'KOSONG (Echo jauh)'],
+              ['warn', '#D97706', '140–180 cm', 'BELUM MASUK PENUH'],
+              ['occupied', '#3D4247', '40–140 cm', 'TERPARKIR IDEAL'],
+              ['warn', '#D97706', '25–40 cm', 'MEPET DINDING'],
+              ['danger', '#DC2626', '< 25 cm', 'BAHAYA / INTRUSI'],
+            ].map(([tone, c, range, desc], idx) => (
+              <g key={`${range}-${idx}`} transform={`translate(18, ${68 + idx * 30})`}>
+                <SensorShapeMarker cx={7} cy={-4} tone={tone} color={c} size={5.2} />
                 <text x="22" y="0" fontSize="11" fontWeight="700" fill="#0f172a">{range}</text>
-                <text x="92" y="0" fontSize="10.5" fill="#475569">{desc}</text>
+                <text x="92" y="0" fontSize="10.5" fill="#334155">{desc}</text>
               </g>
             ))}
-            <text x="18" y="226" fontSize="10" fill="#64748b">
+            <text x="18" y="226" fontSize="10" fill="#475569">
               Skala presisi: 1 slot mobil = 2,5 m × 5,0 m
             </text>
           </g>
 
-          {/* RENDER SELURUH 80 SLOT PARKIR */}
+          {/* RENDER SELURUH 80 SLOT PARKIR (Keyboard Accessible + Colorblind-safe Shapes) */}
           {SLOTS.map((geo) => {
             const v = slotView(state, geo.id, currentNow);
             const isSelected = selectedSlot === geo.id;
             const meta = SLOT_STATUS_META[v.status] || SLOT_STATUS_META.EMPTY;
-            const toneColor = TONE_COLOR[meta.tone] || '#10b981';
+            const effectiveTone = v.intrusion ? 'danger' : meta.tone;
+            const toneColor = TONE_COLOR[effectiveTone] || '#059669';
 
             let fill = '#f8fafc';
             if (v.intrusion) fill = '#fde4e4';
             else if (v.status === 'TOO_CLOSE') fill = 'url(#slotAlertRed)';
             else if (isSelected && !v.occupied) fill = 'url(#slotSelectedGreen)';
-            else if (isSelected && v.occupied) fill = 'url(#slotSelectedGold)';
+            else if (isSelected && v.occupied) fill = 'url(#slotSelectedGraphite)';
             else if (v.booking) fill = '#fef9c3';
             else if (v.status === 'FAULT') fill = '#e2e8f0';
 
@@ -643,16 +1164,42 @@ export default function BasementMap({
                 : geo.back.y - gapPx - halfLen;
 
             const showParkedVehicle = v.occupied && (!v.session || v.session.phase === 'parked');
-            const sensorY = geo.facing === 'down' ? geo.y + 4 : geo.y + geo.h - 4;
+            const sensorY = geo.facing === 'down' ? geo.y + 5 : geo.y + geo.h - 5;
             const bollardY = geo.facing === 'down' ? geo.y + geo.h - 7 : geo.y + 7;
+
+            const slotAriaLabel = [
+              `Slot ${geo.id}`,
+              geo.kind === 'car' ? 'Mobil' : 'Motor',
+              geo.special ? geo.special.toUpperCase() : null,
+              `status ${v.intrusion ? 'Salah Slot Intrusi' : meta.label}`,
+              `jarak ${v.distance} cm`,
+              v.session ? `plat ${v.session.plate}` : null,
+              v.hasBollard ? `bollard ${v.bollard === 'up' ? 'terkunci' : 'terbuka'}` : null,
+            ]
+              .filter(Boolean)
+              .join(', ');
+
+            const displayLabel = geo.kind === 'moto' ? geo.id.slice(1) : geo.id;
 
             return (
               <g
                 key={geo.id}
                 className="slot-g"
+                tabIndex={0}
+                role="button"
+                aria-label={slotAriaLabel}
+                aria-pressed={isSelected}
                 onClick={() => onSelectSlot && onSelectSlot(geo.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (onSelectSlot) onSelectSlot(geo.id);
+                  }
+                }}
                 onMouseEnter={() => setHoverSlot(v)}
                 onMouseLeave={() => setHoverSlot(null)}
+                onFocus={() => setHoverSlot(v)}
+                onBlur={() => setHoverSlot(null)}
               >
                 <rect
                   className="slot"
@@ -662,7 +1209,7 @@ export default function BasementMap({
                   height={geo.h}
                   fill={fill}
                   stroke={isSelected ? '#0f172a' : '#64748b'}
-                  strokeWidth={isSelected ? 2.4 : 1.1}
+                  strokeWidth={isSelected ? 2.5 : 1.1}
                 />
 
                 <line
@@ -675,48 +1222,55 @@ export default function BasementMap({
                 />
 
                 {geo.special === 'ev' && (
-                  <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="11" fontWeight="800" fill="#059669">
-                    ⚡EV
+                  <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="10.5" fontWeight="800" fill="#047857">
+                    EV
                   </text>
                 )}
                 {geo.special === 'vip' && (
-                  <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="10" fontWeight="800" fill="#b45309">
-                    ★VIP
+                  <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="10.5" fontWeight="800" fill="#78350f">
+                    VIP
                   </text>
                 )}
                 {geo.special === 'disabled' && (
-                  <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="11" fontWeight="800" fill="#2563eb">
-                    ♿
+                  <text x={geo.x + 8} y={geo.facing === 'down' ? geo.y + 18 : geo.y + geo.h - 8} fontSize="10.5" fontWeight="800" fill="#1d4ed8">
+                    PWD
                   </text>
                 )}
 
                 <text
                   x={geo.cx}
-                  y={v.occupied ? (geo.facing === 'down' ? geo.y + geo.h - 10 : geo.y + 18) : geo.cy + 5}
+                  y={v.occupied ? (geo.facing === 'down' ? geo.y + geo.h - 10 : geo.y + 18) : geo.cy + 4}
                   textAnchor="middle"
-                  fontSize={geo.kind === 'car' ? (isSelected ? 15 : 13) : 8.5}
-                  fontWeight={isSelected ? '800' : '600'}
-                  fill={isSelected && !v.occupied ? '#fff' : '#475569'}
+                  fontSize={geo.kind === 'car' ? (isSelected ? 15 : 13) : 11}
+                  fontWeight={isSelected ? '800' : '700'}
+                  fill={isSelected && !v.occupied ? '#0f172a' : '#334155'}
                 >
-                  {geo.id}
+                  {displayLabel}
                 </text>
 
-                <circle cx={geo.cx} cy={sensorY} r={geo.kind === 'car' ? 3.8 : 2.4} fill={toneColor} stroke="#fff" strokeWidth="1" />
+                <SensorShapeMarker
+                  cx={geo.cx}
+                  cy={sensorY}
+                  tone={effectiveTone}
+                  color={toneColor}
+                  size={geo.kind === 'car' ? 4 : 2.6}
+                />
+
                 {(isSelected || v.status === 'TOO_CLOSE' || (lidarMode && showParkedVehicle)) && (
                   <>
-                    {/* Gelombang Berangkat dari Sensor Dinding */}
-                    <circle
-                      cx={geo.cx}
-                      cy={sensorY}
-                      r={geo.kind === 'car' ? 11 : 7}
-                      fill="none"
-                      stroke={toneColor}
-                      strokeWidth="1.6"
-                      className="sonar"
-                    />
+                    {!shouldReduceMotion && (
+                      <circle
+                        cx={geo.cx}
+                        cy={sensorY}
+                        r={geo.kind === 'car' ? 11 : 7}
+                        fill="none"
+                        stroke={toneColor}
+                        strokeWidth="1.6"
+                        className="sonar"
+                      />
+                    )}
                     {showParkedVehicle && (
                       <>
-                        {/* Garis Sinyal & Echo Bounce Pantulan dari Bumper Mobil */}
                         <line
                           x1={geo.cx}
                           y1={geo.back.y}
@@ -726,15 +1280,17 @@ export default function BasementMap({
                           strokeWidth="1.8"
                           strokeDasharray="3 3"
                         />
-                        <circle
-                          cx={geo.cx}
-                          cy={geo.facing === 'down' ? vehCenterY - halfLen : vehCenterY + halfLen}
-                          r={geo.kind === 'car' ? 8 : 5}
-                          fill="none"
-                          stroke={toneColor}
-                          strokeWidth="1.4"
-                          className="sonar"
-                        />
+                        {!shouldReduceMotion && (
+                          <circle
+                            cx={geo.cx}
+                            cy={geo.facing === 'down' ? vehCenterY - halfLen : vehCenterY + halfLen}
+                            r={geo.kind === 'car' ? 8 : 5}
+                            fill="none"
+                            stroke={toneColor}
+                            strokeWidth="1.4"
+                            className="sonar"
+                          />
+                        )}
                       </>
                     )}
                   </>
@@ -747,13 +1303,14 @@ export default function BasementMap({
                     y1={geo.back.y}
                     x2={geo.cx - 8}
                     y2={vehCenterY}
-                    stroke="#10b981"
+                    stroke="#059669"
                     strokeWidth="2.5"
-                    className="vp-ev-flow"
+                    className={shouldReduceMotion ? undefined : 'vp-ev-flow'}
+                    strokeDasharray={shouldReduceMotion ? '4 4' : undefined}
                   />
                 )}
 
-                {/* Palang Smart Bollard 3D Pop-Up */}
+                {/* Palang Smart Bollard */}
                 {geo.hasBollard && !v.occupied && (
                   <g>
                     <rect
@@ -767,8 +1324,8 @@ export default function BasementMap({
                       strokeWidth="1"
                     />
                     {v.bollard === 'up' && (
-                      <text x={geo.cx} y={bollardY - 7} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#78350f">
-                        🔒LOCK
+                      <text x={geo.cx} y={bollardY - 7} textAnchor="middle" fontSize="9" fontWeight="800" fill="#78350f">
+                        LOCK
                       </text>
                     )}
                   </g>
@@ -783,8 +1340,9 @@ export default function BasementMap({
                       color={v.session?.color || '#e7dcc0'}
                       model={v.session?.model || ''}
                       highlight={isSelected}
-                      alert={v.status === 'TOO_CLOSE'}
+                      alert={v.status === 'TOO_CLOSE' || v.intrusion}
                       lidarMode={lidarMode}
+                      reducedMotion={shouldReduceMotion}
                     />
                   ) : (
                     <TopDownMoto
@@ -793,32 +1351,33 @@ export default function BasementMap({
                       facing={geo.facing}
                       color={v.session?.color || '#334155'}
                       highlight={isSelected}
+                      reducedMotion={shouldReduceMotion}
                     />
                   ))}
 
                 {geo.kind === 'car' && (isSelected || v.status === 'TOO_CLOSE' || v.status === 'PARTIAL' || v.intrusion || (geo.special === 'ev' && v.session?.evCharging)) && (
                   <g transform={`translate(${geo.cx}, ${geo.facing === 'down' ? geo.y - 11 : geo.y + geo.h + 15})`}>
                     <rect
-                      x="-29"
+                      x="-32"
                       y="-11"
-                      width="58"
+                      width="64"
                       height="20"
                       rx="10"
                       fill={
                         v.intrusion
-                          ? '#b91c1c'
+                          ? '#991b1b'
                           : v.status === 'TOO_CLOSE'
-                          ? '#e5484d'
+                          ? '#DC2626'
                           : geo.special === 'ev' && v.session?.evCharging
                           ? '#047857'
                           : '#0f172a'
                       }
                     />
-                    <text x="0" y="3" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#fff">
+                    <text x="0" y="3" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">
                       {v.intrusion
-                        ? '🚨 SALAH!'
+                        ? 'INTRUSI!'
                         : geo.special === 'ev' && v.session?.evCharging
-                        ? `⚡${v.session.soc || 68}%`
+                        ? `EV ${v.session.soc || 68}%`
                         : v.status === 'FAULT'
                         ? 'ERR'
                         : `${v.distance}cm`}
@@ -828,6 +1387,17 @@ export default function BasementMap({
               </g>
             );
           })}
+
+          {/* Zone C Crisp Detail Pill saat hover atau terpilih */}
+          {activeMotoDetail && (
+            <g transform="translate(902, 476)" aria-hidden="true">
+              <rect x="0" y="0" width="268" height="28" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="1" />
+              <text x="134" y="18" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#fff">
+                {activeMotoDetail.id} • {(SLOT_STATUS_META[activeMotoDetail.status]?.label || 'Status').slice(0, 14)} ({activeMotoDetail.distance} cm)
+                {activeMotoDetail.session ? ` • ${activeMotoDetail.session.plate}` : ''}
+              </text>
+            </g>
+          )}
 
           {/* Tiang struktural basement */}
           {PILLARS.map(([px, py], i) => (
@@ -840,8 +1410,15 @@ export default function BasementMap({
           {/* Rute Jalan Kaki dari Lift Lobby */}
           {walkPts && (
             <g>
-              <path d={pathOf(walkPts)} fill="none" stroke="#10b981" strokeWidth="5" className="route-walk" />
-              <circle cx={walkPts[0][0]} cy={walkPts[0][1]} r="7" fill="#10b981" stroke="#fff" strokeWidth="2" />
+              <path
+                d={pathOf(walkPts)}
+                fill="none"
+                stroke="#059669"
+                strokeWidth="5"
+                className={shouldReduceMotion ? undefined : 'route-walk'}
+                strokeDasharray={shouldReduceMotion ? '3 8' : undefined}
+              />
+              <circle cx={walkPts[0][0]} cy={walkPts[0][1]} r="7" fill="#059669" stroke="#fff" strokeWidth="2" />
               <circle
                 cx={walkPts[walkPts.length - 1][0]}
                 cy={walkPts[walkPts.length - 1][1]}
@@ -851,15 +1428,15 @@ export default function BasementMap({
                 strokeWidth="2"
               />
               <g transform={`translate(${walkPts[Math.floor(walkPts.length / 2)][0]}, ${walkPts[Math.floor(walkPts.length / 2)][1] - 16})`}>
-                <rect x="-58" y="-12" width="116" height="22" rx="11" fill="#065f46" />
+                <rect x="-64" y="-12" width="128" height="22" rx="11" fill="#065f46" />
                 <text x="0" y="3" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">
-                  🚶 Rute Lift • {metersOf(walkPts)} m
+                  RUTE LIFT • {metersOf(walkPts)} m
                 </text>
               </g>
             </g>
           )}
 
-          {/* KENDARAAN BERGERAK 60FPS (MASUK / KELUAR) DENGAN FLOATING SPEC TAG */}
+          {/* KENDARAAN BERGERAK (MASUK / KELUAR) DENGAN FLOATING SPEC TAG */}
           {movingSessions.map((ses) => {
             const slot = SLOT_MAP[ses.slotId];
             if (!slot) return null;
@@ -867,7 +1444,6 @@ export default function BasementMap({
             const progress = Math.min(1, Math.max(0, (currentNow - ses.phaseAt) / dur));
             const pts = ses.phase === 'arriving' ? arrivalPoints(slot) : departurePoints(slot);
             const pos = pointAtProgress(pts, progress);
-            // Saat segmen terakhir masuk ke slot, mobil melakukan manuver parkir mundur (moncong menghadap jalur)
             const isReversingIntoSlot = ses.phase === 'arriving' && pos.segIndex === pos.segCount - 1;
             const carAngle = isReversingIntoSlot ? pos.angle + 90 : pos.angle - 90;
             const spec = getVehicleSpec(ses.model, ses.vehicleType);
@@ -877,14 +1453,15 @@ export default function BasementMap({
                 <path
                   d={pathOf(pts)}
                   fill="none"
-                  stroke={ses.phase === 'arriving' ? '#c9a227' : '#3b82f6'}
+                  stroke={ses.phase === 'arriving' ? '#D97706' : '#2563eb'}
                   strokeWidth="3.5"
-                  className="route-drive"
-                  opacity="0.8"
+                  className={shouldReduceMotion ? undefined : 'route-drive'}
+                  strokeDasharray={shouldReduceMotion ? '8 6' : undefined}
+                  opacity="0.82"
                 />
                 <g transform={`translate(${pos.x}, ${pos.y}) rotate(${carAngle})`}>
                   {ses.vehicleType === 'moto' ? (
-                    <TopDownMoto x={0} y={0} facing="down" color={ses.color || '#0f172a'} highlight moving />
+                    <TopDownMoto x={0} y={0} facing="down" color={ses.color || '#0f172a'} highlight moving reducedMotion={shouldReduceMotion} />
                   ) : (
                     <TopDownCar
                       x={0}
@@ -897,16 +1474,16 @@ export default function BasementMap({
                       reversing={isReversingIntoSlot}
                       lidarMode={lidarMode}
                       steerAngle={pos.steerAngle || 0}
+                      reducedMotion={shouldReduceMotion}
                     />
                   )}
                 </g>
 
-                {/* Floating Live Spec Bubble mengikuti mobil yang sedang berjalan */}
                 <g transform={`translate(${Math.min(1040, Math.max(150, pos.x))}, ${Math.max(38, pos.y - 54)})`}>
                   <rect
-                    x="-115"
+                    x="-118"
                     y="-22"
-                    width="230"
+                    width="236"
                     height="38"
                     rx="10"
                     fill="#0f172a"
@@ -916,9 +1493,9 @@ export default function BasementMap({
                   <text x="0" y="-6" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#fff">
                     {ses.phase === 'arriving'
                       ? isReversingIntoSlot
-                        ? `⏪ Parkir Mundur ke ${ses.slotId}`
-                        : `🟢 Masuk → Slot ${ses.slotId}`
-                      : `🔵 Keluar dari ${ses.slotId} → Gate B`}{' '}
+                        ? `MUNDUR KE ${ses.slotId}`
+                        : `MASUK -> SLOT ${ses.slotId}`
+                      : `KELUAR ${ses.slotId} -> GATE B`}{' '}
                     • {ses.plate}
                   </text>
                   <text x="0" y="9" textAnchor="middle" fontSize="9.5" fill="#cbd5e1">
@@ -932,7 +1509,23 @@ export default function BasementMap({
 
         {/* Tooltip detail saat kursor di atas slot */}
         {hoverSlot && !compact && (
-          <div style={{ position: 'absolute', left: 14, bottom: 12, background: 'rgba(15,23,42,0.9)', color: '#fff', padding: '8px 14px', borderRadius: 12, fontSize: 12 }}>
+          <div
+            style={{
+              position: 'absolute',
+              left: 12,
+              right: 12,
+              bottom: 10,
+              maxWidth: 'calc(100% - 24px)',
+              width: 'fit-content',
+              background: 'rgba(15,23,42,0.92)',
+              color: '#fff',
+              padding: '8px 14px',
+              borderRadius: 12,
+              fontSize: 12,
+              fontVariantNumeric: 'tabular-nums',
+              pointerEvents: 'none',
+            }}
+          >
             <b>Slot {hoverSlot.id}</b> • Sensor: <b>{hoverSlot.distance} cm</b> ({SLOT_STATUS_META[hoverSlot.status]?.label})
             {hoverSlot.session
               ? ` • ${hoverSlot.session.plate} — ${hoverSlot.session.model} (${getVehicleSpec(hoverSlot.session.model, hoverSlot.kind).category})`
@@ -942,36 +1535,222 @@ export default function BasementMap({
         )}
       </div>
 
+      {/* Interactive "Klik Slot -> Aksi" Bar */}
+      {!compact && onSelectSlot && selectedView && (
+        <div
+          role="region"
+          aria-label={`Panel aksi cepat untuk Slot ${selectedView.id}`}
+          style={{
+            marginTop: 12,
+            borderRadius: 16,
+            border: '1px solid var(--vp-line)',
+            background: '#ffffff',
+            padding: '12px 14px',
+            boxShadow: 'var(--vp-shadow)',
+          }}
+        >
+          <div className="vp-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div className="vp-row wrap" style={{ gap: 8, minWidth: 0 }}>
+              <span
+                className="vp-chip dark"
+                style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800 }}
+              >
+                <CarFront size={13} aria-hidden="true" />
+                <span>
+                  Slot {selectedView.id} ({selectedView.kind === 'car' ? 'Mobil' : 'Motor'})
+                </span>
+              </span>
+
+              <span
+                className={`vp-chip ${selectedView.intrusion ? 'danger' : selectedMeta?.tone || 'free'}`}
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {selectedView.intrusion || selectedView.status === 'TOO_CLOSE' ? (
+                  <ShieldAlert size={13} aria-hidden="true" />
+                ) : selectedView.status === 'CAUTION' || selectedView.status === 'PARTIAL' ? (
+                  <AlertTriangle size={13} aria-hidden="true" />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: selectedView.occupied ? 2 : 99,
+                      background: TONE_COLOR[selectedMeta?.tone || 'free'],
+                      display: 'inline-block',
+                    }}
+                  />
+                )}
+                <span>
+                  {selectedView.intrusion ? 'Salah Slot / Intrusi' : selectedMeta?.label} •{' '}
+                  {selectedView.status === 'FAULT' ? 'ERR' : `${selectedView.distance} cm`}
+                </span>
+              </span>
+
+              {selectedView.session && (
+                <span className="vp-row" style={{ gap: 6 }}>
+                  <Plate>{selectedView.session.plate}</Plate>
+                  <span className="vp-tiny vp-muted">{selectedView.session.model}</span>
+                </span>
+              )}
+
+              {!selectedView.session && selectedView.assigned && (
+                <span className="vp-tiny vp-muted">
+                  Dedicated: <b>{selectedView.assigned.name}</b> ({selectedView.assigned.unit})
+                </span>
+              )}
+            </div>
+
+            <div className="vp-row wrap" style={{ gap: 8, maxWidth: '100%' }}>
+              {canParkSelected && (
+                <button
+                  type="button"
+                  className="vp-btn sm gold"
+                  onClick={handleParkToSelectedSlot}
+                >
+                  <CarFront size={14} aria-hidden="true" />
+                  <span>
+                    {selectedView.kind === 'moto'
+                      ? 'Parkirkan Motor ke Slot Ini'
+                      : 'Parkirkan Mobil ke Slot Ini'}
+                  </span>
+                </button>
+              )}
+
+              {selectedView.hasBollard && (
+                <button
+                  type="button"
+                  className={`vp-btn sm ${selectedView.bollard === 'up' ? 'dark' : ''}`}
+                  onClick={() =>
+                    notify(
+                      run(
+                        setBollard,
+                        selectedView.id,
+                        selectedView.bollard !== 'up',
+                        Date.now(),
+                        'Operator'
+                      )
+                    )
+                  }
+                >
+                  {selectedView.bollard === 'up' ? (
+                    <>
+                      <Unlock size={14} aria-hidden="true" />
+                      <span>Buka Bollard</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock size={14} aria-hidden="true" />
+                      <span>Kunci Bollard</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className={`vp-btn sm ${sensorInspectOpen ? 'green' : ''}`}
+                aria-expanded={sensorInspectOpen}
+                onClick={() => setSensorInspectOpen((o) => !o)}
+              >
+                <Eye size={14} aria-hidden="true" />
+                <span>Inspeksi Sensor</span>
+              </button>
+            </div>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {sensorInspectOpen && selectedSpec && (
+              <motion.div
+                key="sensor-inspector"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
+                style={{
+                  marginTop: 10,
+                  paddingTop: 10,
+                  borderTop: '1px dashed var(--vp-line)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: 12,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <div className="vp-row wrap" style={{ gap: 14 }}>
+                  <span>
+                    <span className="vp-muted">Jarak Dinding:</span>{' '}
+                    <b>{selectedView.status === 'FAULT' ? 'ERR (Timeout)' : `${selectedView.distance} cm`}</b>
+                  </span>
+                  <span>
+                    <span className="vp-muted">Debounce:</span>{' '}
+                    <b>{selectedView.pendingSince ? 'Verifikasi 1,5 dtk...' : 'Stabil'}</b>
+                  </span>
+                  <span>
+                    <span className="vp-muted">Dimensi Slot:</span>{' '}
+                    <b>
+                      {(selectedSpec.slotLengthCm / 100).toFixed(1)}m × {(selectedSpec.slotWidthCm / 100).toFixed(1)}m
+                    </b>
+                  </span>
+                  {selectedView.occupied && (
+                    <span>
+                      <span className="vp-muted">Clearance Depan:</span>{' '}
+                      <b style={{ color: selectedSpec.protruding ? '#DC2626' : '#047857' }}>
+                        {selectedSpec.protruding
+                          ? `Menonjol ${Math.abs(selectedSpec.frontMarginCm)} cm`
+                          : `+${selectedSpec.frontMarginCm} cm`}
+                      </b>
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="vp-btn sm"
+                  onClick={() => handleZoneChange(selectedView.zone)}
+                >
+                  Zoom Zona {selectedView.zone}
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
+
       {!compact && (
         <>
           {/* Simulasi Time-Lapse 24 Jam Apartemen (Slider Waktu 00:00 – 23:59) */}
           <div className="vp-timelapse">
             <div className="vp-between" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
-              <div className="vp-row" style={{ gap: 8 }}>
-                <span className="vp-bold vp-small">
-                  ⏳ Simulasi Time-Lapse 24 Jam Apartemen:
+              <div className="vp-row wrap" style={{ gap: 8 }}>
+                <span className="vp-bold vp-small inline-flex items-center gap-1.5">
+                  <Clock size={14} aria-hidden="true" />
+                  <span>Simulasi Time-Lapse 24 Jam Apartemen:</span>
                 </span>
-                <span className="vp-chip occupied">
-                  Pukul {String(state.sim?.timelapseHour ?? new Date(currentNow).getHours()).padStart(2, '0')}:00 WIB
+                <span className="vp-chip occupied" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  Pukul {String(currentHour).padStart(2, '0')}:00 WIB
                 </span>
-                <span className="vp-tiny vp-muted">
-                  {(() => {
-                    const h = state.sim?.timelapseHour ?? new Date(currentNow).getHours();
-                    if (h >= 0 && h <= 5) return '🌙 Dini Hari — Penghuni Istirahat (~94% Penuh)';
-                    if (h >= 6 && h <= 9) return '🌅 Rush Pagi — Penghuni Berangkat Kerja';
-                    if (h >= 10 && h <= 15) return '☀️ Siang Lengang — Waktu Terbaik Tamu & Kurir (~42% Terisi)';
-                    if (h >= 16 && h <= 18) return '🌇 Sore Hari — Penghuni Mulai Pulang';
-                    return '🔥 Jam Puncak Malam — Penghuni di Rumah (~95% Penuh)';
-                  })()}
-                </span>
+                <span className="vp-tiny vp-muted">{renderTimelapsePeriod(currentHour)}</span>
               </div>
-              <div className="vp-row" style={{ gap: 6 }}>
+              <div className="vp-row wrap" style={{ gap: 6 }}>
                 <button
                   type="button"
                   className={`vp-btn sm ${timelapsePlaying ? 'danger' : 'gold'}`}
                   onClick={() => setTimelapsePlaying((p) => !p)}
                 >
-                  {timelapsePlaying ? '⏸ Pause Time-Lapse' : '▶️ Play 24h Time-Lapse'}
+                  {timelapsePlaying ? (
+                    <>
+                      <Pause size={13} aria-hidden="true" />
+                      <span>Pause Time-Lapse</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play size={13} aria-hidden="true" />
+                      <span>Play 24h Time-Lapse</span>
+                    </>
+                  )}
                 </button>
                 {[
                   [2, '02:00 Malam'],
@@ -983,10 +1762,10 @@ export default function BasementMap({
                     key={hr}
                     type="button"
                     className="vp-btn sm"
-                    style={{ padding: '4px 9px', fontSize: 11 }}
+                    style={{ padding: '4px 9px', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}
                     onClick={() => {
                       setTimelapsePlaying(false);
-                      setState((prev) => applyTimeLapseHour(prev, hr, currentNow));
+                      setState((prev) => applyTimeLapseHour(prev, hr, Date.now()));
                     }}
                   >
                     {lbl}
@@ -998,18 +1777,19 @@ export default function BasementMap({
               type="range"
               min="0"
               max="23"
-              value={state.sim?.timelapseHour ?? new Date(currentNow).getHours()}
+              aria-label="Simulasi jam time-lapse 24 jam"
+              value={currentHour}
               onChange={(e) => {
                 setTimelapsePlaying(false);
-                setState((prev) => applyTimeLapseHour(prev, Number(e.target.value), currentNow));
+                setState((prev) => applyTimeLapseHour(prev, Number(e.target.value), Date.now()));
               }}
               className="vp-range"
               style={{
-                '--pct': `${((state.sim?.timelapseHour ?? new Date(currentNow).getHours()) / 23) * 100}%`,
+                '--pct': `${(currentHour / 23) * 100}%`,
                 '--fill': '#c9a227',
               }}
             />
-            <div className="vp-gauge-labels">
+            <div className="vp-gauge-labels" style={{ fontVariantNumeric: 'tabular-nums' }}>
               <span>00:00 (Malam Penuh)</span>
               <span>06:00 (Berangkat)</span>
               <span>12:00 (Siang Lengang)</span>
@@ -1018,14 +1798,50 @@ export default function BasementMap({
             </div>
           </div>
 
-          <div className="vp-map-legend">
-            <span><i style={{ background: '#10b981' }} /> Kosong (&gt;180 cm)</span>
-            <span><i style={{ background: '#c9a227' }} /> Terisi Ideal (40–140 cm)</span>
-            <span><i style={{ background: '#f59e0b' }} /> Mepet / Belum Masuk Penuh</span>
-            <span><i style={{ background: '#e5484d' }} /> Terlalu Dekat (&lt;25 cm) / 🚨 Salah Slot</span>
-            <span><i style={{ background: '#fef9c3', borderColor: '#c9a227' }} /> Reservasi Aktif / Bollard Naik</span>
-            <span>⚡ EV Charger (B01–B04)</span>
-            <span>★ VIP Tamu (A19–A20)</span>
+          {/* Colorblind-safe Legend (Shape + Color + Text, Zero Emojis) */}
+          <div className="vp-map-legend" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <circle cx="7" cy="7" r="5" fill="#059669" />
+              </svg>
+              Kosong (&gt;180 cm)
+            </span>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <rect x="2" y="2" width="10" height="10" rx="1.5" fill="#3D4247" />
+              </svg>
+              Terisi Ideal (40–140 cm)
+            </span>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <polygon points="7,2 12,12 2,12" fill="#D97706" />
+              </svg>
+              Mepet / Belum Masuk Penuh
+            </span>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <polygon points="7,1.5 12.5,7 7,12.5 1.5,7" fill="#DC2626" />
+              </svg>
+              Terlalu Dekat (&lt;25 cm) / Intrusi
+            </span>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M3 3 L11 11 M11 3 L3 11" stroke="#475569" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+              Sensor Fault / Maint
+            </span>
+            <span>
+              <Lock size={13} color="#78350f" aria-hidden="true" />
+              Reservasi / Bollard Naik
+            </span>
+            <span>
+              <Zap size={13} color="#059669" aria-hidden="true" />
+              EV Charger (B01–B04)
+            </span>
+            <span>
+              <Star size={13} color="#78350f" aria-hidden="true" />
+              VIP Tamu (A19–A20)
+            </span>
           </div>
         </>
       )}

@@ -1,7 +1,20 @@
 'use client';
 import React, { useState, useMemo } from 'react';
+import {
+  ArrowRight,
+  BarChart3,
+  Compass,
+  Lock,
+  Map,
+  Radio,
+  ShieldCheck,
+  Thermometer,
+  TrendingUp,
+  UserCheck,
+} from 'lucide-react';
 import { VeloraMark } from './ui';
 import { VeloraResidenceCard } from '../ui/3d-card';
+import { IotArchitectureBeam } from '../ui/iot-beam-flow';
 import BasementMap from './BasementMap';
 import { occupancy, rupiah } from '../../lib/velora/selectors';
 import { PLANS } from '../../lib/velora/constants';
@@ -11,7 +24,8 @@ import { PLANS } from '../../lib/velora/constants';
 // ============================================================================
 
 export default function LandingPage({ state, now, onSwitchView, onOpenClassic }) {
-  const currentNow = now || state.lastTickAt || Date.now();
+  const [fallbackNow] = useState(() => Date.now());
+  const currentNow = now || state.lastTickAt || fallbackNow;
   const [previewSlotId, setPreviewSlotId] = useState('A17');
   const occ = useMemo(() => occupancy(state), [state]);
   const heroStatusTone =
@@ -26,7 +40,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
       {/* ==================== TOP NAVBAR (MOCKUP 3) ==================== */}
       <header className="vp-land-nav">
         <a href="#top" className="vp-row" style={{ gap: 10 }}>
-          <VeloraMark size={36} />
+          <VeloraMark size={36} animated />
           <span className="vp-wordmark">VELORA PARK</span>
         </a>
 
@@ -78,30 +92,43 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
           {/* 3 Feature Chips (Persis Mockup 3) */}
           <div className="vp-feature-chips">
             <span>
-              <i>📡</i> Ultrasonic cm Radar
+              <i>
+                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+              </i>{' '}
+              Ultrasonic cm Radar
             </span>
             <span>
-              <i>📈</i> Peak Hour Predictor
+              <i>
+                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </i>{' '}
+              Peak Hour Predictor
             </span>
             <span>
-              <i>🔒</i> Smart Slot Lock
+              <i>
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              </i>{' '}
+              Smart Slot Lock
             </span>
           </div>
 
           <div className="vp-row wrap" style={{ gap: 12, marginTop: 26 }}>
             <button
-              className="vp-btn gold"
+              className="vp-btn gold inline-flex items-center gap-2"
               style={{ padding: '13px 22px', fontSize: 14 }}
               onClick={() => onSwitchView && onSwitchView('resident')}
             >
-              👤 Masuk Portal Penghuni &amp; Tamu →
+              <UserCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Masuk Portal Penghuni &amp; Tamu</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
             <button
-              className="vp-btn dark"
+              className="vp-btn dark inline-flex items-center gap-2"
               style={{ padding: '13px 22px', fontSize: 14 }}
               onClick={() => onSwitchView && onSwitchView('admin')}
             >
-              🛡️ Masuk Admin Control &amp; Simulator Sensor →
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Masuk Admin Control &amp; Simulator Sensor</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -159,42 +186,54 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
 
         <div className="vp-feat-grid">
           <div className="vp-feat">
-            <div className="ic">📡</div>
+            <div className="ic text-amber-900">
+              <Radio className="h-5 w-5" aria-hidden="true" />
+            </div>
             <h3>1. Live Ultrasonic Distance Radar (cm)</h3>
             <p>
               Bukan sekadar indikator Kosong/Terisi. Sensor mengukur jarak aktual (`cm`) dari dinding belakang ke bumper untuk memberi peringatan dini jika kendaraan terlalu mepet (&lt;25 cm).
             </p>
           </div>
           <div className="vp-feat">
-            <div className="ic">🗺️</div>
+            <div className="ic text-amber-900">
+              <Map className="h-5 w-5" aria-hidden="true" />
+            </div>
             <h3>2. Top-Down Visual Car &amp; Moto Pod Map</h3>
             <p>
               Peta interaktif menampilkan posisi mobil dan motor sesuai jarak sensor secara langsung, lengkap dengan sirkulasi <i>one-way loop</i> dan status EV Charger.
             </p>
           </div>
           <div className="vp-feat">
-            <div className="ic">🔒</div>
+            <div className="ic text-amber-900">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </div>
             <h3>3. Smart Slot Bollard Lock</h3>
             <p>
               Penghuni VIP dan tamu yang melakukan reservasi dapat mengunci palang lantai dari ponsel agar slot miliknya tidak diserobot kendaraan lain.
             </p>
           </div>
           <div className="vp-feat">
-            <div className="ic">📊</div>
+            <div className="ic text-amber-900">
+              <BarChart3 className="h-5 w-5" aria-hidden="true" />
+            </div>
             <h3>4. Peak-Hour Predictor &amp; Best Time</h3>
             <p>
               Analitik jam padat apartemen (18:00–21:00 saat penghuni pulang kerja) dan rekomendasi jam kunjungan terbaik bagi tamu.
             </p>
           </div>
           <div className="vp-feat">
-            <div className="ic">🧭</div>
+            <div className="ic text-amber-900">
+              <Compass className="h-5 w-5" aria-hidden="true" />
+            </div>
             <h3>5. Find My Vehicle &amp; Lift Wayfinding</h3>
             <p>
               Lupa parkir di blok mana? Ketik plat nomor dan sistem langsung menggambar rute jalan kaki terdekat dari pintu Lift Lobby B1 ke slot Anda.
             </p>
           </div>
           <div className="vp-feat">
-            <div className="ic">🌡️</div>
+            <div className="ic text-amber-900">
+              <Thermometer className="h-5 w-5" aria-hidden="true" />
+            </div>
             <h3>6. CO Air Quality &amp; Auto Exhaust Fan</h3>
             <p>
               Memantau kadar gas karbon monoksida (CO ppm) dan suhu basement secara <i>real-time</i> serta menyalakan kipas ventilasi otomatis saat diperlukan.
@@ -206,38 +245,9 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
       {/* ==================== ARSITEKTUR SISTEM ==================== */}
       <section className="vp-section" id="architecture" style={{ paddingTop: 10 }}>
         <div className="vp-eyebrow">END-TO-END IOT ARCHITECTURE</div>
-        <h2>Alur Kerja dari Sensor Fisik hingga Dashboard Cloud</h2>
+        <h2 style={{ marginBottom: 24 }}>Alur Kerja dari Sensor Fisik hingga Dashboard Cloud</h2>
 
-        <div className="vp-steps4">
-          <div>
-            <div className="n">01</div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Tap Access Pass / ANPR</h3>
-            <p className="vp-small vp-muted">
-              Penghuni melakukan tap kartu (`VP-01A`) atau kamera ANPR membaca plat nomor tamu di Gate A, lengkap dengan proteksi <i>Anti-Passback</i>.
-            </p>
-          </div>
-          <div>
-            <div className="n">02</div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Navigasi &amp; Buka Bollard</h3>
-            <p className="vp-small vp-muted">
-              Sistem mengarahkan pengemudi ke slot kosong/dedicated terdekat dan menurunkan palang <i>Smart Bollard</i> secara otomatis.
-            </p>
-          </div>
-          <div>
-            <div className="n">03</div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Telemetri Ultrasonik + Debounce</h3>
-            <p className="vp-small vp-muted">
-              Sensor JSN-SR04T pada dinding belakang membaca jarak bumper (`cm`) dengan filter <i>debounce</i> 1,5 detik dan mengirimkannya ke aplikasi.
-            </p>
-          </div>
-          <div>
-            <div className="n">04</div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>1-Click Extend &amp; Cashless Exit</h3>
-            <p className="vp-small vp-muted">
-              Pantau durasi parkir dari unit apartemen, perpanjang waktu 1 klik, dan keluar mulus melalui Gate B dengan QRIS / E-Money.
-            </p>
-          </div>
-        </div>
+        <IotArchitectureBeam />
       </section>
 
       {/* ==================== PAKET LANGGANAN & MODEL BISNIS ==================== */}
@@ -252,7 +262,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
                 <span className="vp-bold" style={{ fontSize: 17 }}>{p.name}</span>
                 {p.id === 'premium' && <span className="vp-chip occupied">Paling Populer</span>}
               </div>
-              <div className="p">
+              <div className="p tabular-nums">
                 {rupiah(p.price)} <span className="vp-small vp-muted">/ bulan</span>
               </div>
               <p className="vp-small vp-muted">{p.desc}</p>
