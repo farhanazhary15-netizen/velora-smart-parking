@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useContext, useEffect } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, Monitor, Smartphone, Tablet } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import HeroSection from '../components/HeroSection';
 import LiveStats from '../components/LiveStats';
@@ -96,7 +96,6 @@ export default function Home({ initialView = 'landing' }) {
   const shouldReduceMotion = useReducedMotion();
   const [view, setView] = useState(initialView === 'admin' ? 'landing' : initialView);
   const [pinModalOpen, setPinModalOpen] = useState(false);
-  const [deviceMode, setDeviceMode] = useState('auto'); // 'auto' | 'tablet' | 'android' | 'ios'
 
   const handleSwitchView = (targetView) => {
     if (targetView === 'admin') {
@@ -182,55 +181,10 @@ export default function Home({ initialView = 'landing' }) {
     </AnimatePresence>
   );
 
-  const deviceOptions = [
-    { id: 'auto', label: 'Laptop/Auto', Icon: Monitor },
-    { id: 'tablet', label: 'Tab/iPad', Icon: Tablet },
-    { id: 'android', label: 'Android', Icon: Smartphone },
-    { id: 'ios', label: 'iOS', Icon: Smartphone },
-  ];
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="vp-root">
-        {deviceMode === 'auto' ? (
-          content
-        ) : (
-          <div className="vp-frame-stage">
-            <div className={`vp-frame-device ${deviceMode}`}>
-              <div className="vp-frame-notch">
-                <span>9:41</span>
-                <span>
-                  {deviceMode === 'ios'
-                    ? 'iOS • iPhone 16 Pro (393px)'
-                    : deviceMode === 'android'
-                    ? 'Android • Pixel / Galaxy (412px)'
-                    : 'Tablet • iPad Air (820px)'}
-                </span>
-                <span>5G • 100%</span>
-              </div>
-              {content}
-            </div>
-          </div>
-        )}
-
-        {/* Floating Device Viewport Switcher (Untuk Demo Multi-Device di Laptop) */}
-        <div className="vp-device-switcher" role="group" aria-label="Pratinjau Responsif Perangkat">
-          <span className="inline-flex items-center gap-1" style={{ padding: '0 6px', opacity: 0.85 }}>
-            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Layar:</span>
-          </span>
-          {deviceOptions.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`inline-flex items-center gap-1 ${deviceMode === id ? 'active' : ''}`}
-              onClick={() => setDeviceMode(id)}
-            >
-              <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+        {content}
 
         <AdminPinGateModal
           open={pinModalOpen}

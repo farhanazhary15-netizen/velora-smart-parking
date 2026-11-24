@@ -27,7 +27,6 @@ import {
   ShieldCheck,
   Siren,
   Unlock,
-  User,
   Wind,
   X,
   Zap,
@@ -357,13 +356,11 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 aria-selected={isSelected}
                 tabIndex={isSelected ? 0 : -1}
                 onKeyDown={(e) => handlePillKeyDown(e, idx)}
-                className={isSelected ? 'active' : ''}
+                className={`${isSelected ? 'active' : ''} min-h-[44px] md:min-h-[36px] inline-flex items-center gap-1.5`}
                 style={{
                   position: 'relative',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  minHeight: 44,
+                  padding: '6px 10px',
+                  fontSize: 12,
                   background: isSelected ? 'transparent' : undefined,
                 }}
                 onClick={() => {
@@ -403,12 +400,12 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
           })}
         </nav>
 
-        <div className="vp-userpill flex-wrap max-w-full">
+        <div className="vp-userpill flex-nowrap max-w-full" style={{ overflow: 'visible' }}>
           {/* Tombol Lonceng Notifikasi Real-Time */}
           <button
             type="button"
-            className="vp-btn sm min-h-[44px] min-w-[44px]"
-            style={{ position: 'relative', padding: '6px 10px' }}
+            className="vp-btn sm min-h-[44px] md:min-h-[36px] min-w-[44px] md:min-w-[36px] shrink-0"
+            style={{ position: 'relative', padding: '0 8px', overflow: 'visible' }}
             onClick={() => setNotifModalOpen(true)}
             aria-label={`Buka Pusat Notifikasi (${unreadNotifCount} belum dibaca)`}
             title="Buka Pusat Notifikasi"
@@ -416,17 +413,19 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
             <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
             {unreadNotifCount > 0 && (
               <span
-                className="vp-num"
+                className="vp-num pointer-events-none"
                 style={{
                   position: 'absolute',
-                  top: -4,
-                  right: -4,
+                  top: -3,
+                  right: -3,
                   background: '#dc2626',
                   color: '#fff',
                   fontSize: 10,
                   fontWeight: 800,
+                  lineHeight: 1.2,
                   padding: '1px 5px',
                   borderRadius: 999,
+                  boxShadow: '0 0 0 2px #fff',
                 }}
               >
                 {unreadNotifCount}
@@ -434,44 +433,36 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
             )}
           </button>
 
-          <div className="vp-seg" style={{ background: 'transparent', padding: 0 }}>
-            <button
-              type="button"
-              className="active min-h-[44px] inline-flex items-center gap-1.5"
-              style={{ padding: '6px 12px', fontSize: 12.5 }}
-            >
-              <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Customer View</span>
-            </button>
-            <button
-              type="button"
-              className="min-h-[44px] inline-flex items-center gap-1.5"
-              style={{ padding: '6px 12px', fontSize: 12.5 }}
-              onClick={() => onSwitchView?.('admin')}
-            >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Admin Control</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="vp-btn sm dark min-h-[44px] md:min-h-[36px] shrink-0 whitespace-nowrap"
+            style={{ padding: '0 12px', fontSize: 12 }}
+            onClick={() => onSwitchView?.('admin')}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Admin</span>
+          </button>
 
-          <div className="vp-avatar">
+          <div className="vp-avatar shrink-0">
             {activeResident?.name
               .split(' ')
               .map((w) => w[0])
               .join('')
               .slice(0, 2)}
           </div>
+
           <select
             aria-label="Pilih Profil Penghuni"
             value={selectedResidentId}
             onChange={(e) => handleResidentChange(e.target.value)}
+            className="min-w-0 max-w-[115px] sm:max-w-[145px] truncate"
             style={{
               border: 0,
               background: 'transparent',
               fontWeight: 600,
               fontSize: 12.5,
-              paddingRight: 6,
-              minHeight: 44,
+              paddingRight: 4,
+              minHeight: 36,
               cursor: 'pointer',
               outline: 'none',
             }}
@@ -599,92 +590,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               onSimulateTapIn={() => notify(run(tapIn, activeResident?.card, currentNow))}
             />
 
-            {/* 3. Paket Langganan & Tier Upgrade Simulator */}
-            <div className="vp-card">
-              <div className="vp-card-head" style={{ marginBottom: 10 }}>
-                <div>
-                  <h3 className="vp-card-title">Paket Langganan Penghuni</h3>
-                  <p className="vp-card-sub">
-                    Simulasi upgrade atau perpanjangan paket kartu {activeResident?.card}
-                  </p>
-                </div>
-                <span className={`vp-chip ${isResidentSubActive ? 'free' : 'danger'}`}>
-                  {isResidentSubActive ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{isResidentSubActive ? 'ACTIVE' : 'EXPIRED'}</span>
-                </span>
-              </div>
-
-              <div className="vp-stack" style={{ gap: 10 }}>
-                {(['basic', 'premium', 'ev']).map((planKey) => {
-                  const planObj = PLANS[planKey];
-                  const meta = PLAN_FEATURES[planKey];
-                  const PlanIcon = meta.Icon;
-                  const isCurrent = activeResident?.plan === planKey;
-                  return (
-                    <div
-                      key={planKey}
-                      className={`rounded-2xl border p-3 transition-colors ${
-                        isCurrent
-                          ? 'border-[#C9A227] bg-[#fffbeb]'
-                          : 'border-slate-200 bg-slate-50/70'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[#E2BD45]">
-                            <PlanIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900 truncate">
-                              {planObj.name}
-                            </div>
-                            <div className="text-[11px] font-bold text-amber-800 vp-num">
-                              {rupiahShort(planObj.price)} / bln ({rupiah(planObj.price)})
-                            </div>
-                          </div>
-                        </div>
-                        <span className={`vp-chip ${isCurrent ? 'occupied' : ''}`} style={{ fontSize: 10 }}>
-                          {isCurrent ? 'Paket Aktif' : meta.badge}
-                        </span>
-                      </div>
-
-                      <ul className="flex flex-col gap-1 text-[11.5px] text-slate-700 mb-2.5">
-                        {meta.features.map((feat, idx) => (
-                          <li key={idx} className="flex items-center gap-1.5">
-                            {feat.included ? (
-                              <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <X className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                            )}
-                            <span className={feat.included ? 'text-slate-800' : 'text-slate-400 line-through'}>
-                              {feat.label}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <button
-                        type="button"
-                        className={`vp-btn sm block min-h-[44px] ${isCurrent ? 'dark' : 'gold'}`}
-                        onClick={() =>
-                          notify(run(changeResidentPlan, activeResident?.id, planKey, currentNow))
-                        }
-                      >
-                        {isCurrent
-                          ? `Perpanjang ${planObj.name} (+30 Hari)`
-                          : `Pilih ${planObj.name} (${rupiahShort(planObj.price)})`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 4. Current Parked Card */}
+            {/* 3. Current Parked Card */}
             <div id="res-parked-section" className="vp-card">
               <div className="vp-card-head" style={{ marginBottom: 8 }}>
                 <div>
@@ -746,7 +652,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       }}
                     >
                       <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>{showWalkRoute ? 'Sembunyikan Rute' : 'Rute dari Lift'}</span>
+                      <span>{showWalkRoute ? 'Tutup Rute' : `Arah ke ${mySession.slotId}`}</span>
                     </button>
                     <button
                       type="button"
@@ -765,7 +671,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                     onClick={() => setExitModalOpen(true)}
                   >
                     <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Checkout / Keluar dari Basement (Gate B)</span>
+                    <span>Checkout / Keluar (Gate B)</span>
                   </button>
                 </>
               ) : (
@@ -785,20 +691,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               )}
             </div>
 
-            {/* 5. Kartu Keamanan Kartu & VIP Valet Service */}
-            <CardAndValetBentoCard
-              state={state}
-              activeResident={activeResident}
-              now={currentNow}
-              onOpenQrModal={() => setQrModalOpen(true)}
-              onOpenReceiptModal={() => setReceiptModalOpen(true)}
-              onSelectSlot={(id) => {
-                setSelectedSlotId(id);
-                setZoneFilter('all');
-              }}
-            />
-
-            {/* 6. Basement Environment */}
+            {/* 4. Basement Environment */}
             <div className="vp-card">
               <div className="vp-card-head" style={{ marginBottom: 10 }}>
                 <div>
@@ -839,48 +732,45 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               {/* Bar Pencarian "Find My Vehicle" & Toggle Rute Jalan Kaki */}
               <form
                 onSubmit={handleFindVehicle}
-                className="vp-between"
+                className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5"
                 style={{
                   marginBottom: 14,
-                  padding: '10px 14px',
+                  padding: '10px 12px',
                   background: '#f8fafc',
                   borderRadius: 14,
                   border: '1px solid var(--vp-line-2)',
-                  flexWrap: 'wrap',
                 }}
               >
-                <div className="vp-row wrap" style={{ gap: 8, flex: '1 1 240px', minWidth: 0 }}>
-                  <span className="vp-small vp-bold inline-flex items-center gap-1.5">
-                    <Search className="h-3.5 w-3.5 text-slate-600 shrink-0" aria-hidden="true" />
-                    <span>Cari Posisi Kendaraan:</span>
-                  </span>
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <Search className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
                   <input
-                    className="vp-input"
-                    style={{ flex: '1 1 160px', minWidth: 0, maxWidth: '100%', padding: '6px 12px', fontSize: 13 }}
-                    placeholder="Ketik Plat (mis. B 1240 VLR)…"
+                    className="vp-input flex-1 min-w-[140px] max-w-[240px]"
+                    style={{ padding: '7px 12px', fontSize: 13 }}
+                    aria-label="Cari posisi kendaraan berdasarkan plat nomor"
+                    placeholder="Cari plat (mis. B 1240 VLR)…"
                     value={findQuery}
                     onChange={(e) => setFindQuery(e.target.value)}
                   />
-                  <button type="submit" className="vp-btn sm dark min-h-[44px]">
-                    Cari &amp; Tunjukkan Arah
+                  <button type="submit" className="vp-btn sm dark min-h-[44px] md:min-h-[38px] shrink-0 whitespace-nowrap">
+                    Cari
                   </button>
                 </div>
 
-                <div className="vp-row wrap" style={{ gap: 8 }}>
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    className={`vp-btn sm min-h-[44px] ${showWalkRoute ? 'green' : ''}`}
+                    className={`vp-btn sm min-h-[44px] md:min-h-[38px] whitespace-nowrap ${showWalkRoute ? 'green' : ''}`}
                     onClick={() => {
                       if (!showWalkRoute) setZoneFilter('all');
                       setShowWalkRoute((v) => !v);
                     }}
                   >
                     <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{showWalkRoute ? 'Rute Lift Aktif' : 'Rute dari Lift'}</span>
+                    <span>{showWalkRoute ? 'Rute Aktif' : 'Rute Lift'}</span>
                   </button>
                   <button
                     type="button"
-                    className="vp-btn sm min-h-[44px]"
+                    className="vp-btn sm min-h-[44px] md:min-h-[38px] whitespace-nowrap"
                     onClick={() => {
                       const res = run(simulateIntrusion, currentSlot.id, currentNow);
                       notify(res);
@@ -892,11 +782,11 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                     title="Simulasikan mobil tamu menyerobot slot dedicated penghuni"
                   >
                     <Siren className="h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
-                    <span>Uji Deteksi Salah Slot</span>
+                    <span>Uji Salah Slot</span>
                   </button>
                   <button
                     type="button"
-                    className="vp-btn sm min-h-[44px]"
+                    className="vp-btn sm min-h-[44px] md:min-h-[38px] whitespace-nowrap"
                     onClick={() =>
                       notify(
                         run(tapIn, `B ${1000 + Math.floor(Math.random() * 8999)} VLR`, currentNow, {
@@ -906,7 +796,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                     }
                   >
                     <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Tamu Masuk</span>
+                    <span>Tamu</span>
                   </button>
                 </div>
               </form>
@@ -973,6 +863,91 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 notify(run(payAndExit, ses.id, 'QRIS EV Billing', currentNow));
               }}
             />
+
+            {/* Paket Langganan & Tier Upgrade Simulator (3-Kolom Simetris) */}
+            <div className="vp-card">
+              <div className="vp-card-head" style={{ marginBottom: 12 }}>
+                <div>
+                  <h3 className="vp-card-title">Paket Langganan Penghuni</h3>
+                  <p className="vp-card-sub">
+                    Simulasi upgrade atau perpanjangan paket kartu {activeResident?.card}
+                  </p>
+                </div>
+                <span className={`vp-chip ${isResidentSubActive ? 'free' : 'danger'}`}>
+                  {isResidentSubActive ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isResidentSubActive ? 'ACTIVE' : 'EXPIRED'}</span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+                {(['basic', 'premium', 'ev']).map((planKey) => {
+                  const planObj = PLANS[planKey];
+                  const meta = PLAN_FEATURES[planKey];
+                  const PlanIcon = meta.Icon;
+                  const isCurrent = activeResident?.plan === planKey;
+                  return (
+                    <div
+                      key={planKey}
+                      className={`flex flex-col rounded-2xl border p-3.5 transition-colors ${
+                        isCurrent
+                          ? 'border-[#C9A227] bg-[#fffbeb]'
+                          : 'border-slate-200 bg-slate-50/70'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[#E2BD45]">
+                            <PlanIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {planObj.name}
+                            </div>
+                            <div className="text-[11px] font-bold text-amber-800 vp-num">
+                              {rupiahShort(planObj.price)}/bln
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`vp-chip shrink-0 ${isCurrent ? 'occupied' : ''}`} style={{ fontSize: 10 }}>
+                          {isCurrent ? 'Aktif' : meta.badge}
+                        </span>
+                      </div>
+
+                      <ul className="flex flex-col gap-1.5 text-[11.5px] text-slate-700 mb-3 flex-1">
+                        {meta.features.map((feat, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            {feat.included ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                            ) : (
+                              <X className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                            )}
+                            <span className={feat.included ? 'text-slate-800' : 'text-slate-400 line-through'}>
+                              {feat.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <button
+                        type="button"
+                        className={`vp-btn sm block min-h-[44px] mt-auto ${isCurrent ? 'dark' : 'gold'}`}
+                        onClick={() =>
+                          notify(run(changeResidentPlan, activeResident?.id, planKey, currentNow))
+                        }
+                      >
+                        {isCurrent
+                          ? `Perpanjang (+30h)`
+                          : `Pilih ${rupiahShort(planObj.price)}`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* ==================== KOLOM KANAN ==================== */}
@@ -1052,7 +1027,20 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               )}
             </div>
 
-            {/* 3. Today's Peak Occupancy + Book Parking Slot CTA */}
+            {/* 3. Kartu Keamanan Kartu & VIP Valet Service */}
+            <CardAndValetBentoCard
+              state={state}
+              activeResident={activeResident}
+              now={currentNow}
+              onOpenQrModal={() => setQrModalOpen(true)}
+              onOpenReceiptModal={() => setReceiptModalOpen(true)}
+              onSelectSlot={(id) => {
+                setSelectedSlotId(id);
+                setZoneFilter('all');
+              }}
+            />
+
+            {/* 4. Today's Peak Occupancy + Book Parking Slot CTA */}
             <div className="vp-card">
               <div className="vp-card-head" style={{ marginBottom: 8 }}>
                 <div>

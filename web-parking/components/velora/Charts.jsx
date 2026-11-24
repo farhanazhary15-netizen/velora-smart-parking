@@ -209,19 +209,28 @@ export function RadarWidget({ slot, onChangeDistance }) {
 
   return (
     <div className="vp-card" id="radar-widget">
-      <div className="vp-card-head" style={{ marginBottom: 6 }}>
-        <div>
-          <h3 className="vp-card-title">Live Ultrasonic Distance Radar</h3>
-          <p className="vp-card-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            Slot <b>{slot.id}</b> ({slot.kind === 'car' ? 'Mobil' : 'Motor'})
-            {slot.pendingSince ? ' • Memverifikasi debounce (1,5 dtk)…' : ''}
-          </p>
-        </div>
-        <div className="vp-row wrap" style={{ gap: 6 }}>
+      <div style={{ marginBottom: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <h3 className="vp-card-title" style={{ fontSize: 15, lineHeight: 1.25 }}>
+              Ultrasonic Distance Radar
+            </h3>
+            <p className="vp-card-sub" style={{ fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+              Slot <b>{slot.id}</b> ({slot.kind === 'car' ? 'Mobil' : 'Motor'})
+              {slot.pendingSince ? ' • Debounce 1,5 dtk…' : ''}
+            </p>
+          </div>
           <button
             type="button"
             className={`vp-btn sm ${audioEnabled ? 'gold' : ''}`}
-            style={{ padding: '4px 10px', fontSize: 11.5 }}
+            style={{ padding: '4px 10px', fontSize: 11.5, flexShrink: 0, whiteSpace: 'nowrap' }}
             onClick={() => {
               const next = !audioEnabled;
               setAudioEnabled(next);
@@ -241,6 +250,9 @@ export function RadarWidget({ slot, onChangeDistance }) {
               </>
             )}
           </button>
+        </div>
+
+        <div style={{ marginTop: 8 }}>
           <span className={`vp-chip ${meta.tone}`}>
             <span className={shouldReduceMotion ? 'led' : 'led blink'} />
             <span>{meta.label}</span>
@@ -269,25 +281,45 @@ export function RadarWidget({ slot, onChangeDistance }) {
         </div>
       )}
 
-      {/* Toggle Visual Mode: 3D Cockpit HUD vs Sonar Wave */}
+      {/* Toggle Visual Mode: 3D Cockpit vs Sonar Wave */}
       <div className="vp-between" style={{ marginBottom: 8 }}>
         <div className="vp-seg" role="tablist" aria-label="Pilih mode tampilan radar" style={{ width: '100%', justifyContent: 'center' }}>
           <button
             type="button"
             role="tab"
             aria-selected={hudMode === 'cockpit'}
-            style={{ flex: 1, padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            aria-label="3D Cockpit Assist HUD"
+            style={{
+              flex: 1,
+              padding: '6px 10px',
+              fontSize: 11.5,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap',
+            }}
             className={hudMode === 'cockpit' ? 'active' : ''}
             onClick={() => setHudMode('cockpit')}
           >
             <CarFront size={14} aria-hidden="true" />
-            <span>3D Cockpit Assist HUD</span>
+            <span>3D Cockpit</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={hudMode === 'sonar'}
-            style={{ flex: 1, padding: '5px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            aria-label="Sonar Wave"
+            style={{
+              flex: 1,
+              padding: '6px 10px',
+              fontSize: 11.5,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap',
+            }}
             className={hudMode === 'sonar' ? 'active' : ''}
             onClick={() => setHudMode('sonar')}
           >

@@ -52,8 +52,8 @@ import { Plate, notify } from './ui';
 
 const VIEWBOX_PRESETS = {
   all: '0 0 1200 800',
-  A: '130 40 760 390',
-  B: '130 400 760 390',
+  A: '148 40 748 390',
+  B: '148 400 748 390',
   C: '880 40 310 470',
 };
 
@@ -590,109 +590,136 @@ export default function BasementMap({
   return (
     <div style={{ minWidth: 0 }}>
       {!compact && (
-        <div className="vp-between" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-          {onZoneChange ? (
-            <div style={{ minWidth: 0 }}>
-              <h2 className="vp-card-title" style={{ fontSize: 19 }}>Velora Residence Parking — Basement B1</h2>
-              <p className="vp-card-sub">
-                Klik slot untuk melihat spesifikasi kendaraan, radar sensor ultrasonik (cm), atau simulasi parkir langsung ke slot.
-              </p>
-            </div>
-          ) : (
-            <div className="vp-row wrap" style={{ gap: 6 }}>
-              <span className="vp-chip" style={{ fontWeight: 700 }}>
-                Denah Interaktif B1 (80 Slot)
-              </span>
-              {(gateAMaint || gateBMaint) && (
-                <span className="vp-chip warn">
-                  <Wrench size={12} aria-hidden="true" />
-                  <span>
-                    {gateAMaint && gateBMaint
-                      ? 'Gate A & B Maintenance'
-                      : gateAMaint
-                      ? 'Gate A Maintenance'
-                      : 'Gate B Maintenance'}
-                  </span>
+        <div style={{ marginBottom: 12 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            {onZoneChange ? (
+              <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                <h2 className="vp-card-title" style={{ fontSize: 19, lineHeight: 1.25 }}>
+                  Velora Residence Parking — Basement B1
+                </h2>
+                <p className="vp-card-sub">
+                  Klik slot untuk melihat spesifikasi kendaraan, radar sensor ultrasonik (cm), atau simulasi parkir langsung.
+                </p>
+              </div>
+            ) : (
+              <div className="vp-row wrap" style={{ gap: 6, alignItems: 'center' }}>
+                <span className="vp-chip" style={{ fontWeight: 700 }}>
+                  Denah Interaktif B1 (80 Slot)
                 </span>
-              )}
-            </div>
-          )}
+                {(gateAMaint || gateBMaint) && (
+                  <span className="vp-chip warn">
+                    <Wrench size={12} aria-hidden="true" />
+                    <span>
+                      {gateAMaint && gateBMaint
+                        ? 'Gate A & B Maintenance'
+                        : gateAMaint
+                        ? 'Gate A Maintenance'
+                        : 'Gate B Maintenance'}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
 
-          <div className="vp-row wrap" style={{ gap: 8, maxWidth: '100%' }}>
-            <button
-              type="button"
-              className="vp-btn sm gold"
-              onClick={() => {
-                handleZoneChange('all');
-                const models = ['Hyundai Ioniq 5', 'BMW 320i', 'Toyota Alphard', 'Wuling Air EV'];
-                const pickModel = models[Math.floor(Math.random() * models.length)];
-                const res = run(
-                  tapIn,
-                  `B ${1100 + Math.floor(Math.random() * 8800)} VLR`,
-                  Date.now(),
-                  { vehicleType: 'car', model: pickModel }
-                );
-                notify(res);
-                if (res?.slotId && onSelectSlot) onSelectSlot(res.slotId);
-              }}
-              title="Jalankan animasi mobil masuk dari Gate A hingga manuver parkir mundur ke slot"
-            >
-              <Play size={14} aria-hidden="true" />
-              <span>Uji Animasi Parkir</span>
-            </button>
+            <div className="vp-row wrap" style={{ gap: 8, alignItems: 'center', maxWidth: '100%' }}>
+              <button
+                type="button"
+                className="vp-btn sm gold"
+                style={{ whiteSpace: 'nowrap' }}
+                onClick={() => {
+                  handleZoneChange('all');
+                  const models = ['Hyundai Ioniq 5', 'BMW 320i', 'Toyota Alphard', 'Wuling Air EV'];
+                  const pickModel = models[Math.floor(Math.random() * models.length)];
+                  const res = run(
+                    tapIn,
+                    `B ${1100 + Math.floor(Math.random() * 8800)} VLR`,
+                    Date.now(),
+                    { vehicleType: 'car', model: pickModel }
+                  );
+                  notify(res);
+                  if (res?.slotId && onSelectSlot) onSelectSlot(res.slotId);
+                }}
+                title="Jalankan animasi mobil masuk dari Gate A hingga manuver parkir mundur ke slot"
+              >
+                <Play size={14} aria-hidden="true" />
+                <span>Uji Animasi Parkir</span>
+              </button>
 
-            <button
-              type="button"
-              className={`vp-btn sm ${anprOpen ? 'dark' : ''}`}
-              aria-pressed={anprOpen}
-              onClick={() => {
-                if (anprOpen) {
-                  setAnprManualOpen(false);
-                  if (latestEventKey) setDismissedEventKey(latestEventKey);
-                } else {
-                  setAnprManualOpen(true);
+              <button
+                type="button"
+                className={`vp-btn sm ${anprOpen ? 'dark' : ''}`}
+                style={{ whiteSpace: 'nowrap' }}
+                aria-pressed={anprOpen}
+                onClick={() => {
+                  if (anprOpen) {
+                    setAnprManualOpen(false);
+                    if (latestEventKey) setDismissedEventKey(latestEventKey);
+                  } else {
+                    setAnprManualOpen(true);
+                  }
+                }}
+                title="Tampilkan atau sembunyikan live viewfinder kamera ANPR Gate A/B"
+              >
+                <Camera size={14} aria-hidden="true" />
+                <span>Kamera ANPR</span>
+                {isRecentGateEvent && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      background: '#10b981',
+                      display: 'inline-block',
+                    }}
+                  />
+                )}
+              </button>
+
+              <button
+                type="button"
+                className={`vp-btn sm ${!shouldReduceMotion && followCar ? 'green' : ''}`}
+                style={{ whiteSpace: 'nowrap' }}
+                aria-pressed={!shouldReduceMotion && followCar}
+                disabled={shouldReduceMotion}
+                onClick={() => setFollowCar((f) => !f)}
+                title={
+                  shouldReduceMotion
+                    ? 'Dinonaktifkan otomatis saat mode Reduce Motion aktif'
+                    : 'Zoom dan ikuti kendaraan yang sedang bergerak menuju slot'
                 }
-              }}
-              title="Tampilkan atau sembunyikan live viewfinder kamera ANPR Gate A/B"
-            >
-              <Camera size={14} aria-hidden="true" />
-              <span>Kamera ANPR</span>
-              {isRecentGateEvent && (
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: '#10b981',
-                    display: 'inline-block',
-                  }}
-                />
-              )}
-            </button>
+              >
+                <Crosshair size={14} aria-hidden="true" />
+                <span>Follow Mobil</span>
+              </button>
+            </div>
+          </div>
 
-            <button
-              type="button"
-              className={`vp-btn sm ${!shouldReduceMotion && followCar ? 'green' : ''}`}
-              aria-pressed={!shouldReduceMotion && followCar}
-              disabled={shouldReduceMotion}
-              onClick={() => setFollowCar((f) => !f)}
-              title={
-                shouldReduceMotion
-                  ? 'Dinonaktifkan otomatis saat mode Reduce Motion aktif'
-                  : 'Zoom dan ikuti kendaraan yang sedang bergerak menuju slot'
-              }
-            >
-              <Crosshair size={14} aria-hidden="true" />
-              <span>Follow Mobil</span>
-            </button>
-
-            <div className="vp-seg" role="group" aria-label="Pilih gaya visual animasi">
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginTop: 10,
+              maxWidth: '100%',
+            }}
+          >
+            <div className="vp-seg" role="group" aria-label="Pilih gaya visual animasi" style={{ maxWidth: '100%' }}>
               <button
                 type="button"
                 className={visualStyle === 'showroom' ? 'active' : ''}
                 onClick={() => setVisualStyle('showroom')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}
               >
                 <Sparkles size={13} aria-hidden="true" />
                 <span>Showroom 2D</span>
@@ -701,7 +728,7 @@ export default function BasementMap({
                 type="button"
                 className={visualStyle === 'lidar' ? 'active' : ''}
                 onClick={() => setVisualStyle('lidar')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}
               >
                 <Radar size={13} aria-hidden="true" />
                 <span>Tesla LiDAR</span>
@@ -711,7 +738,7 @@ export default function BasementMap({
                 className={visualStyle === 'iso3d' ? 'active' : ''}
                 disabled={shouldReduceMotion}
                 onClick={() => setVisualStyle('iso3d')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}
                 title={shouldReduceMotion ? 'Tilt 2.5D dinonaktifkan saat Reduce Motion aktif' : 'Tampilan perspektif 2.5D'}
               >
                 <Box size={13} aria-hidden="true" />
@@ -719,40 +746,48 @@ export default function BasementMap({
               </button>
             </div>
 
-            <div className="vp-seg" role="tablist" aria-label="Pilih zona parkir">
+            <div className="vp-seg" role="tablist" aria-label="Pilih zona parkir" style={{ maxWidth: '100%' }}>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeZone === 'A'}
+                aria-label="Zone A (Mobil Penghuni)"
                 className={activeZone === 'A' ? 'active' : ''}
                 onClick={() => handleZoneChange('A')}
+                style={{ whiteSpace: 'nowrap' }}
               >
-                Zone A (Cars)
+                Zone A
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeZone === 'B'}
+                aria-label="Zone B (Visitor dan EV)"
                 className={activeZone === 'B' ? 'active' : ''}
                 onClick={() => handleZoneChange('B')}
+                style={{ whiteSpace: 'nowrap' }}
               >
-                Zone B (Visitor &amp; EV)
+                Zone B • EV
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeZone === 'C'}
+                aria-label="Zone C (Motor Pod)"
                 className={activeZone === 'C' ? 'active' : ''}
                 onClick={() => handleZoneChange('C')}
+                style={{ whiteSpace: 'nowrap' }}
               >
-                Zone C (Moto Pod)
+                Zone C • Moto
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeZone === 'all'}
+                aria-label="All Basement"
                 className={activeZone === 'all' ? 'active' : ''}
                 onClick={() => handleZoneChange('all')}
+                style={{ whiteSpace: 'nowrap' }}
               >
                 All Basement
               </button>
@@ -1237,17 +1272,6 @@ export default function BasementMap({
                   </text>
                 )}
 
-                <text
-                  x={geo.cx}
-                  y={v.occupied ? (geo.facing === 'down' ? geo.y + geo.h - 10 : geo.y + 18) : geo.cy + 4}
-                  textAnchor="middle"
-                  fontSize={geo.kind === 'car' ? (isSelected ? 15 : 13) : 11}
-                  fontWeight={isSelected ? '800' : '700'}
-                  fill={isSelected && !v.occupied ? '#0f172a' : '#334155'}
-                >
-                  {displayLabel}
-                </text>
-
                 <SensorShapeMarker
                   cx={geo.cx}
                   cy={sensorY}
@@ -1354,6 +1378,68 @@ export default function BasementMap({
                       reducedMotion={shouldReduceMotion}
                     />
                   ))}
+
+                {/* Label nomor slot dirender DI ATAS layer kendaraan agar tidak tertimpa bumper */}
+                {v.occupied ? (
+                  geo.kind === 'car' ? (
+                    <g transform={`translate(${geo.cx}, ${geo.facing === 'down' ? geo.y + geo.h - 12 : geo.y + 12})`}>
+                      <rect
+                        x="-19"
+                        y="-9"
+                        width="38"
+                        height="18"
+                        rx="6"
+                        fill="rgba(255,255,255,0.92)"
+                        stroke={isSelected ? '#0F172A' : '#cbd5e1'}
+                        strokeWidth={isSelected ? '1.4' : '1'}
+                      />
+                      <text
+                        x="0"
+                        y="4"
+                        textAnchor="middle"
+                        fontSize={isSelected ? 12 : 11}
+                        fontWeight="800"
+                        fill="#0F172A"
+                      >
+                        {displayLabel}
+                      </text>
+                    </g>
+                  ) : (
+                    <g transform={`translate(${geo.cx}, ${geo.facing === 'down' ? geo.y + geo.h - 10 : geo.y + 10})`}>
+                      <rect
+                        x="-10"
+                        y="-8"
+                        width="20"
+                        height="16"
+                        rx="6"
+                        fill="rgba(255,255,255,0.92)"
+                        stroke={isSelected ? '#0F172A' : '#cbd5e1'}
+                        strokeWidth={isSelected ? '1.3' : '0.9'}
+                      />
+                      <text
+                        x="0"
+                        y="3.8"
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight="800"
+                        fill="#0F172A"
+                      >
+                        {displayLabel}
+                      </text>
+                    </g>
+                  )
+                ) : (
+                  <text
+                    x={geo.cx}
+                    y={geo.cy + 4}
+                    textAnchor="middle"
+                    fontSize={geo.kind === 'car' ? (isSelected ? 15 : 13) : 11}
+                    fontWeight={isSelected ? '800' : '700'}
+                    fill={isSelected ? '#0F172A' : '#334155'}
+                  >
+                    {displayLabel}
+                  </text>
+                )}
 
                 {geo.kind === 'car' && (isSelected || v.status === 'TOO_CLOSE' || v.status === 'PARTIAL' || v.intrusion || (geo.special === 'ev' && v.session?.evCharging)) && (
                   <g transform={`translate(${geo.cx}, ${geo.facing === 'down' ? geo.y - 11 : geo.y + geo.h + 15})`}>

@@ -9,7 +9,6 @@ import {
   Radio,
   ShieldCheck,
   Thermometer,
-  TrendingUp,
   UserCheck,
 } from 'lucide-react';
 import { VeloraMark } from './ui';
@@ -28,18 +27,12 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
   const currentNow = now || state.lastTickAt || fallbackNow;
   const [previewSlotId, setPreviewSlotId] = useState('A17');
   const occ = useMemo(() => occupancy(state), [state]);
-  const heroStatusTone =
-    occ.car.free === 0 && occ.moto.free === 0
-      ? 'full'
-      : occ.car.free <= 5
-        ? 'busy'
-        : 'optimal';
 
   return (
     <div className="vp-root vp-land">
       {/* ==================== TOP NAVBAR (MOCKUP 3) ==================== */}
       <header className="vp-land-nav">
-        <a href="#top" className="vp-row" style={{ gap: 10 }}>
+        <a href="#top" className="vp-row shrink-0 whitespace-nowrap" style={{ gap: 10, flexShrink: 0 }}>
           <VeloraMark size={36} animated />
           <span className="vp-wordmark">VELORA PARK</span>
         </a>
@@ -51,18 +44,18 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
           <a href="#pricing">Pricing &amp; ROI</a>
         </nav>
 
-        <div className="vp-row wrap" style={{ gap: 10, marginLeft: 'auto' }}>
+        <div className="vp-row shrink-0" style={{ gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
           <button
-            className="vp-btn gold"
+            className="vp-btn gold shrink-0 whitespace-nowrap"
             onClick={() => onSwitchView && onSwitchView('resident')}
           >
-            Open Resident/Customer Portal
+            Portal Penghuni
           </button>
           <button
-            className="vp-btn dark"
+            className="vp-btn dark shrink-0 whitespace-nowrap"
             onClick={() => onSwitchView && onSwitchView('admin')}
           >
-            Open Admin Control Center
+            Admin Control
           </button>
         </div>
       </header>
@@ -89,28 +82,6 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
             </span>
           </div>
 
-          {/* 3 Feature Chips (Persis Mockup 3) */}
-          <div className="vp-feature-chips">
-            <span>
-              <i>
-                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-              </i>{' '}
-              Ultrasonic cm Radar
-            </span>
-            <span>
-              <i>
-                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-              </i>{' '}
-              Peak Hour Predictor
-            </span>
-            <span>
-              <i>
-                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              </i>{' '}
-              Smart Slot Lock
-            </span>
-          </div>
-
           <div className="vp-row wrap" style={{ gap: 12, marginTop: 26 }}>
             <button
               className="vp-btn gold inline-flex items-center gap-2"
@@ -133,20 +104,13 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
           </div>
         </div>
 
-        {/* Visual Kanan: 3D Residence Card (Opsi A — Hero Gedung Apartemen) */}
+        {/* Visual Kanan: Clean 3D Residence Photo */}
         <div className="w-full min-w-0">
           {/* Catatan: foto sementara memakai /assets/bg-white-exterior.jpg sebelum diganti foto apartemen final */}
           <VeloraResidenceCard
-            title="Velora Residences — Basement B1"
-            subtitle="Pilot Telkom University • Radar Ultrasonik JSN-SR04T & Smart Bollard"
             imageUrl="/assets/bg-white-exterior.jpg"
             imageAlt="Velora Residences — Basement B1 Smart Parking"
-            liveBadgeText={`Tersedia: ${occ.car.free} Mobil • ${occ.moto.free} Motor`}
-            statusTone={heroStatusTone}
-            actionText="Buka Portal Penghuni"
-            onActionClick={() => onSwitchView && onSwitchView('resident')}
-            secondaryActionLabel="Portal Admin"
-            onSecondaryAction={() => onSwitchView && onSwitchView('admin')}
+            cleanPhoto
           />
         </div>
       </section>
@@ -266,7 +230,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
                 {rupiah(p.price)} <span className="vp-small vp-muted">/ bulan</span>
               </div>
               <p className="vp-small vp-muted">{p.desc}</p>
-              <ul>
+              <ul style={{ marginBottom: 20 }}>
                 <li>Akses otomatis Gate A &amp; B tanpa tiket kertas</li>
                 <li>Pantau radar ultrasonik (cm) &amp; CCTV slot via web</li>
                 <li>Fitur Find My Vehicle &amp; rute jalan kaki dari Lift</li>
@@ -274,8 +238,8 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
                 {p.id === 'ev' && <li>Prioritas stasiun pengisian daya EV Fast Charger</li>}
               </ul>
               <button
-                className={`vp-btn block ${p.id === 'premium' ? 'gold' : 'dark'}`}
-                style={{ marginTop: 20 }}
+                className={`vp-btn block mt-auto ${p.id === 'premium' ? 'gold' : 'dark'}`}
+                style={{ marginTop: 'auto' }}
                 onClick={() => onSwitchView && onSwitchView('resident')}
               >
                 Coba di Portal Penghuni

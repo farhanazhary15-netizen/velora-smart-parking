@@ -421,6 +421,9 @@ export default function AdminPortal({ state, now, onSwitchView }) {
     { id: 'guide', label: 'Admin Demo Guide', Icon: BookOpen, badge: null },
   ];
 
+  const activeTabMeta = navItems.find((item) => item.id === section) || navItems[0];
+  const ActiveTabIcon = activeTabMeta.Icon;
+
   const handleTabKeyDown = (e, currentIdx) => {
     const keys = ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'];
     if (!keys.includes(e.key)) return;
@@ -580,16 +583,26 @@ export default function AdminPortal({ state, now, onSwitchView }) {
 
         {/* ==================== KONTEN UTAMA KANAN ==================== */}
         <main className="vp-main">
-          {/* Interactive Presentation Guide Bar + Accessible 3-Report CSV Export Menu */}
-          <div className="vp-guide flex-wrap">
-            <span className="min-w-0 flex-1">
-              <b>Interactive Presentation Guide:</b> Gunakan <i>Ultrasonic Distance Slider</i> untuk mensimulasikan deteksi kendaraan (<b className="vp-num">40–140 cm</b> = Ideal) atau peringatan mepet dinding (<b className="vp-num">&lt;25 cm</b> = Red Alert). Perubahan langsung tersinkron ke layar Customer!
-            </span>
+          {/* Operational Header Toolbar (1 Baris Bersih) + Accessible 3-Report CSV Export Menu */}
+          <div className="vp-guide flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                <ActiveTabIcon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-[15px] font-bold text-slate-900 leading-tight truncate">
+                  {activeTabMeta.label}
+                </h1>
+                <p className="text-xs text-slate-600 vp-num truncate">
+                  {occ.car.used + occ.moto.used}/{occ.car.total + occ.moto.total} slot terisi • {state.sessions.length} sesi aktif • {alertList.length} peringatan • Gate A {gateAMeta.status} / B {gateBMeta.status}
+                </p>
+              </div>
+            </div>
 
-            <div className="vp-row wrap" style={{ gap: 8 }}>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                className="vp-btn sm danger min-h-[44px]"
+                className="vp-btn sm danger min-h-[44px] md:min-h-[38px] whitespace-nowrap"
                 onClick={() => {
                   const res = run(simulateIntrusion, selectedSlotId, currentNow);
                   notify(res);
@@ -597,7 +610,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                 }}
               >
                 <Siren className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Uji Salah Slot (Intrusi)</span>
+                <span>Uji Salah Slot</span>
               </button>
 
               {/* Accessible CSV Export Menu */}
@@ -605,7 +618,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                 <button
                   ref={csvTriggerRef}
                   type="button"
-                  className="vp-btn sm min-h-[44px]"
+                  className="vp-btn sm min-h-[44px] md:min-h-[38px] whitespace-nowrap"
                   aria-haspopup="menu"
                   aria-expanded={csvMenuOpen}
                   aria-controls="admin-csv-export-menu"
@@ -668,7 +681,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
 
               <button
                 type="button"
-                className="vp-btn sm dark min-h-[44px]"
+                className="vp-btn sm dark min-h-[44px] md:min-h-[38px] whitespace-nowrap"
                 onClick={() => onSwitchView?.('landing')}
               >
                 Halaman Depan
@@ -697,8 +710,8 @@ export default function AdminPortal({ state, now, onSwitchView }) {
             </div>
           )}
 
-          {/* KPI Strip — 5-Second Glance + Separate Gate A (In) & Gate B (Out) Status */}
-          <div className="vp-kpis">
+          {/* KPI Strip — 5-Second Glance (3x2 Simetris di 1280px, 6x1 di layar lebar) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3.5 mb-4">
             <div className="vp-kpi">
               <div className="k inline-flex items-center gap-1.5">
                 <Car className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
@@ -908,10 +921,12 @@ export default function AdminPortal({ state, now, onSwitchView }) {
               {/* KOLOM KANAN: Smart Barrier Gate Relay (Separate Gate A & Gate B) + Revenue + EV + Log */}
               <div className="vp-stack" style={{ gap: 20 }}>
                 <div className="vp-card">
-                  <div className="vp-card-head" style={{ marginBottom: 10, flexWrap: 'wrap' }}>
-                    <div>
-                      <h3 className="vp-card-title">Smart Barrier Gate Relay</h3>
-                      <p className="vp-card-sub">(Gate A In / Gate B Out — Status Terpisah)</p>
+                  <div className="flex flex-col gap-2.5 mb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="vp-card-title">Smart Barrier Gate Relay</h3>
+                        <p className="vp-card-sub">Status Gate A (In) &amp; Gate B (Out) terpisah</p>
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`vp-chip ${gateAMeta.tone}`}>
@@ -955,17 +970,18 @@ export default function AdminPortal({ state, now, onSwitchView }) {
 
                   {/* Quick Tap-In Simulator */}
                   <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed var(--vp-line)' }}>
-                    <div className="vp-row wrap" style={{ gap: 8 }}>
+                    <div className="flex items-center gap-2">
                       <input
-                        className="vp-input"
-                        style={{ flex: '1 1 160px', padding: '7px 10px', fontSize: 12.5 }}
+                        className="vp-input flex-1 min-w-0"
+                        style={{ padding: '7px 10px', fontSize: 12.5 }}
+                        aria-label="Masukkan kartu akses atau plat nomor untuk Tap In Gate A"
                         value={gateInput}
                         onChange={(e) => setGateInput(e.target.value)}
                         placeholder="Kartu (VP-01A) / Plat (B 1240 VLR)"
                       />
                       <button
                         type="button"
-                        className="vp-btn sm gold"
+                        className="vp-btn sm gold shrink-0 whitespace-nowrap min-h-[44px] md:min-h-[38px]"
                         onClick={() => notify(run(tapIn, gateInput, currentNow))}
                       >
                         <ScanLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1124,30 +1140,32 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                     </div>
                   </div>
 
-                  <div className="vp-row wrap" style={{ gap: 10, marginBottom: 14 }}>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 mb-3.5">
                     <input
-                      className="vp-input"
-                      style={{ flex: '1 1 200px', minWidth: 0 }}
+                      className="vp-input flex-1 min-w-0"
+                      aria-label="Masukkan Access Card atau plat nomor untuk simulasi Gate A"
                       value={gateInput}
                       onChange={(e) => setGateInput(e.target.value)}
                       placeholder="Access Card (VP-01A) atau Plat Nomor (D 1234 ABC)"
                     />
-                    <button
-                      type="button"
-                      className="vp-btn gold min-h-[44px]"
-                      onClick={() => notify(run(tapIn, gateInput, currentNow))}
-                    >
-                      <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Tap In Mobil (Gate A)</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="vp-btn dark min-h-[44px]"
-                      onClick={() => notify(run(tapIn, gateInput, currentNow, { vehicleType: 'moto' }))}
-                    >
-                      <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Tap In Motor</span>
-                    </button>
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        className="vp-btn gold min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
+                        onClick={() => notify(run(tapIn, gateInput, currentNow))}
+                      >
+                        <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Tap In Mobil</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="vp-btn dark min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
+                        onClick={() => notify(run(tapIn, gateInput, currentNow, { vehicleType: 'moto' }))}
+                      >
+                        <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Tap In Motor</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="vp-row wrap" style={{ gap: 8 }}>
@@ -2002,7 +2020,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                       <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>PRESET SKALA PROPERTI</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-stretch">
                       {ROI_PRESETS.map((preset) => {
                         const isActive = activePresetId === preset.id;
                         return (
@@ -2010,7 +2028,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                             key={preset.id}
                             type="button"
                             onClick={() => setRoiInput((prev) => ({ ...prev, ...preset.values }))}
-                            className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors min-h-[44px] ${
+                            className={`flex h-full flex-col items-start justify-between gap-1 rounded-xl border p-3 text-left transition-colors min-h-[44px] ${
                               isActive
                                 ? 'border-[#C9A227] bg-[#fffbeb] text-slate-900'
                                 : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-white'
@@ -2025,53 +2043,55 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                   </div>
 
                   {/* Paired Numeric Inputs & Interactive Range Sliders */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
                     {ROI_SLIDER_FIELDS.map(([key, label, min, max, step, isCurrency]) => {
                       const val = Number(roiInput[key] ?? min);
                       const pct = Math.max(0, Math.min(100, ((val - min) / Math.max(1, max - min)) * 100));
                       return (
-                        <div key={key} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <label htmlFor={`roi-${key}`} className="text-xs font-semibold text-slate-700">
+                        <div key={key} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                          <div className="flex items-start justify-between gap-2 min-h-[34px] mb-1.5">
+                            <label htmlFor={`roi-${key}`} className="text-xs font-semibold text-slate-700 leading-snug">
                               {label}
                             </label>
-                            <span className="text-[11px] font-bold text-slate-900 vp-num">
+                            <span className="text-[11px] font-bold text-slate-900 vp-num shrink-0 whitespace-nowrap">
                               {isCurrency ? rupiahShort(val) : key === 'leakagePct' ? `${val}%` : val}
                             </span>
                           </div>
-                          <input
-                            id={`roi-${key}`}
-                            type="number"
-                            className="vp-input vp-num"
-                            style={{ padding: '7px 10px', fontSize: 13, marginBottom: 8 }}
-                            min={min}
-                            max={max}
-                            step={step}
-                            value={val}
-                            onChange={(e) => handleRoiFieldChange(key, e.target.value, min, max)}
-                          />
-                          <input
-                            type="range"
-                            aria-label={`Slider ${label}`}
-                            min={min}
-                            max={max}
-                            step={step}
-                            value={val}
-                            onChange={(e) => handleRoiFieldChange(key, e.target.value, min, max)}
-                            className="vp-range"
-                            style={{ '--pct': `${pct}%`, '--fill': '#c9a227' }}
-                          />
-                          <div className="vp-between vp-tiny vp-muted vp-num mt-1">
-                            <span>{isCurrency ? rupiahShort(min) : min}</span>
-                            <span>{isCurrency ? rupiahShort(max) : max}</span>
+                          <div>
+                            <input
+                              id={`roi-${key}`}
+                              type="number"
+                              className="vp-input vp-num"
+                              style={{ padding: '7px 10px', fontSize: 13, marginBottom: 8 }}
+                              min={min}
+                              max={max}
+                              step={step}
+                              value={val}
+                              onChange={(e) => handleRoiFieldChange(key, e.target.value, min, max)}
+                            />
+                            <input
+                              type="range"
+                              aria-label={`Slider ${label}`}
+                              min={min}
+                              max={max}
+                              step={step}
+                              value={val}
+                              onChange={(e) => handleRoiFieldChange(key, e.target.value, min, max)}
+                              className="vp-range"
+                              style={{ '--pct': `${pct}%`, '--fill': '#c9a227' }}
+                            />
+                            <div className="vp-between vp-tiny vp-muted vp-num mt-1">
+                              <span>{isCurrency ? rupiahShort(min) : min}</span>
+                              <span>{isCurrency ? rupiahShort(max) : max}</span>
+                            </div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* KPI Ringkas ROI */}
-                  <div className="vp-kpis" style={{ marginTop: 16 }}>
+                  {/* KPI Ringkas ROI (4 Kolom Simetris) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
                     <div className="vp-kpi">
                       <div className="k">Total Investasi Awal (CAPEX)</div>
                       <div className="v vp-num">{rupiahShort(roi.capex)}</div>

@@ -21,17 +21,19 @@ import { cn } from "@/lib/utils";
 export type VeloraStatusTone = "optimal" | "normal" | "busy" | "full" | "alert";
 
 export interface VeloraResidenceCardProps {
-  title: string;
-  subtitle: string;
+  title?: string;
+  subtitle?: string;
   imageUrl: string;
   imageAlt?: string;
-  actionText: string;
+  actionText?: string;
   onActionClick?: () => void;
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
   href?: string;
   liveBadgeText?: string;
   statusTone?: VeloraStatusTone;
+  /** When true, renders only the clean building photo inside the 3D tilt frame without scrims, badges, text, or buttons */
+  cleanPhoto?: boolean;
   className?: string;
 }
 
@@ -94,6 +96,7 @@ export const VeloraResidenceCard = React.forwardRef<
       href,
       liveBadgeText,
       statusTone = "optimal",
+      cleanPhoto = false,
       className,
     },
     ref
@@ -127,6 +130,10 @@ export const VeloraResidenceCard = React.forwardRef<
 
     const statusConfig = STATUS_BADGE_CONFIG[statusTone] ?? STATUS_BADGE_CONFIG.optimal;
     const StatusIcon = statusConfig.Icon;
+    const resolvedAlt =
+      imageAlt ||
+      [title, subtitle].filter(Boolean).join(" — ") ||
+      "Velora Residences — Smart Parking";
 
     return (
       <div className={cn("w-full", className)} style={{ perspective: "1200px" }}>
@@ -152,123 +159,140 @@ export const VeloraResidenceCard = React.forwardRef<
           }
           className={cn(
             "relative w-full aspect-[4/3] sm:aspect-[16/10] min-h-[280px] max-h-[440px]",
-            "overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-900 shadow-2xl"
+            "overflow-hidden rounded-2xl border shadow-2xl",
+            cleanPhoto
+              ? "border-slate-200 bg-slate-100"
+              : "border-slate-200/80 bg-slate-900"
           )}
         >
           {/* Architectural building photo */}
           <img
             src={imageUrl}
-            alt={imageAlt || `${title} — ${subtitle}`}
+            alt={resolvedAlt}
             className="absolute inset-0 h-full w-full object-cover"
           />
 
-          {/* Top & bottom dark scrims for guaranteed WCAG AA white-text contrast */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/25 to-slate-950/90"
-          />
+          {!cleanPhoto ? (
+            <>
+              {/* Top & bottom dark scrims for guaranteed WCAG AA white-text contrast */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/25 to-slate-950/90"
+              />
 
-          {/* Card foreground content */}
-          <div
-            style={
-              shouldReduceMotion ? undefined : { transform: "translateZ(24px)" }
-            }
-            className="relative flex h-full w-full flex-col justify-between p-4 sm:p-6 text-white"
-          >
-            {/* Top row: Live status badge + optional external link */}
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {liveBadgeText ? (
-                  <div
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold tabular-nums shadow-sm",
-                      statusConfig.containerClass
+              {/* Card foreground content */}
+              <div
+                style={
+                  shouldReduceMotion ? undefined : { transform: "translateZ(24px)" }
+                }
+                className="relative flex h-full w-full flex-col justify-between p-4 sm:p-6 text-white"
+              >
+                {/* Top row: Live status badge + optional external link */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {liveBadgeText ? (
+                      <div
+                        className={cn(
+                          "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold tabular-nums shadow-sm",
+                          statusConfig.containerClass
+                        )}
+                      >
+                        <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>{liveBadgeText}</span>
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm",
+                          statusConfig.containerClass
+                        )}
+                      >
+                        <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>{statusConfig.label}</span>
+                      </div>
                     )}
-                  >
-                    <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span>{liveBadgeText}</span>
                   </div>
-                ) : (
-                  <div
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm",
-                      statusConfig.containerClass
-                    )}
-                  >
-                    <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span>{statusConfig.label}</span>
-                  </div>
-                )}
-              </div>
 
-              {href ? (
-                <motion.a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  whileHover={shouldReduceMotion ? undefined : { scale: 1.06 }}
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                  aria-label={`Buka detail ${title}`}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-slate-950/90 text-white shadow-sm hover:bg-slate-800"
-                >
-                  <ArrowUpRight className="h-4 w-4" aria-hidden />
-                </motion.a>
-              ) : (
-                <div
-                  aria-hidden="true"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/85 px-2.5 py-1 text-[11px] font-medium text-slate-200"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Smart Bollard</span>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom block: Title, subtitle, and high-contrast solid CTA actions */}
-            <div className="space-y-3 sm:space-y-4">
-              <div className="space-y-1">
-                <h2 className="text-lg sm:text-2xl font-bold leading-tight tracking-tight text-white">
-                  {title}
-                </h2>
-                <p className="text-xs sm:text-sm font-normal leading-snug text-slate-200">
-                  {subtitle}
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <motion.button
-                  type="button"
-                  onClick={onActionClick}
-                  whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
-                  className={cn(
-                    "inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5",
-                    "bg-[#0F172A] text-white text-sm font-semibold",
-                    "border border-amber-400/70 shadow-md hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                  {href ? (
+                    <motion.a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      whileHover={shouldReduceMotion ? undefined : { scale: 1.06 }}
+                      whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+                      aria-label={`Buka detail ${title || "Velora Residences"}`}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-slate-950/90 text-white shadow-sm hover:bg-slate-800"
+                    >
+                      <ArrowUpRight className="h-4 w-4" aria-hidden />
+                    </motion.a>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/85 px-2.5 py-1 text-[11px] font-medium text-slate-200"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+                      <span>Smart Bollard</span>
+                    </div>
                   )}
-                >
-                  <span>{actionText}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
-                </motion.button>
+                </div>
 
-                {secondaryActionLabel && onSecondaryAction ? (
-                  <motion.button
-                    type="button"
-                    onClick={onSecondaryAction}
-                    whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
-                    whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
-                    className={cn(
-                      "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5",
-                      "bg-[#92400E] text-white text-sm font-semibold",
-                      "border border-amber-300/40 shadow-md hover:bg-[#78350F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
-                    )}
-                  >
-                    <span>{secondaryActionLabel}</span>
-                  </motion.button>
-                ) : null}
+                {/* Bottom block: Title, subtitle, and high-contrast solid CTA actions */}
+                <div className="space-y-3 sm:space-y-4">
+                  {title || subtitle ? (
+                    <div className="space-y-1">
+                      {title ? (
+                        <h2 className="text-lg sm:text-2xl font-bold leading-tight tracking-tight text-white">
+                          {title}
+                        </h2>
+                      ) : null}
+                      {subtitle ? (
+                        <p className="text-xs sm:text-sm font-normal leading-snug text-slate-200">
+                          {subtitle}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {actionText || (secondaryActionLabel && onSecondaryAction) ? (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      {actionText ? (
+                        <motion.button
+                          type="button"
+                          onClick={onActionClick}
+                          whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                          className={cn(
+                            "inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5",
+                            "bg-[#0F172A] text-white text-sm font-semibold",
+                            "border border-amber-400/70 shadow-md hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                          )}
+                        >
+                          <span>{actionText}</span>
+                          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                        </motion.button>
+                      ) : null}
+
+                      {secondaryActionLabel && onSecondaryAction ? (
+                        <motion.button
+                          type="button"
+                          onClick={onSecondaryAction}
+                          whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                          className={cn(
+                            "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5",
+                            "bg-[#92400E] text-white text-sm font-semibold",
+                            "border border-amber-300/40 shadow-md hover:bg-[#78350F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+                          )}
+                        >
+                          <span>{secondaryActionLabel}</span>
+                        </motion.button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          </div>
+            </>
+          ) : null}
         </motion.div>
       </div>
     );
