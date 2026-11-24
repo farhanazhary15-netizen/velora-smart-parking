@@ -54,12 +54,28 @@ export const TARIFF = {
   extendBlockHours: 1,
 };
 
-// Paket langganan penghuni (per bulan)
+// Paket langganan penghuni (basis per bulan)
 export const PLANS = {
   basic: { id: 'basic', name: 'Resident Basic', price: 250000, desc: '1 slot mobil bersama (pool) + 1 motor' },
   premium: { id: 'premium', name: 'Resident Premium', price: 450000, desc: '1 slot mobil dedicated + Smart Bollard + 1 motor' },
   ev: { id: 'ev', name: 'Resident EV+', price: 650000, desc: 'Slot dedicated + prioritas EV charging + bollard' },
 };
+
+// Skema durasi langganan 4-tier (Harian / Mingguan / Bulanan / Tahunan)
+export const SUBSCRIPTION_PERIODS = {
+  daily: { id: 'daily', label: 'Harian', days: 1, multiplier: 0.08, unitLabel: '/ hari', badge: 'Fleksibel' },
+  weekly: { id: 'weekly', label: 'Mingguan', days: 7, multiplier: 0.3, unitLabel: '/ minggu', badge: 'Hemat 12%' },
+  monthly: { id: 'monthly', label: 'Bulanan', days: 30, multiplier: 1, unitLabel: '/ bulan', badge: 'Paling Populer' },
+  annual: { id: 'annual', label: 'Tahunan', days: 365, multiplier: 10.2, unitLabel: '/ tahun', badge: 'Hemat 15%' },
+};
+
+/** Hitung harga langganan 4-tier dibulatkan ke ribuan Rupiah terdekat */
+export function computePlanPeriodPrice(planKey, periodKey) {
+  const plan = PLANS[String(planKey || 'premium').toLowerCase()];
+  const period = SUBSCRIPTION_PERIODS[String(periodKey || 'monthly').toLowerCase()];
+  if (!plan || !period) return 0;
+  return Math.round((plan.price * period.multiplier) / 1000) * 1000;
+}
 
 // Lokasi kualitas udara basement (ppm CO). Acuan umum: >35 ppm perlu ventilasi,
 // >50 ppm berbahaya untuk paparan lama.

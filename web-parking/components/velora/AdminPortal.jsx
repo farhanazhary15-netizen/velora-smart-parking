@@ -41,11 +41,12 @@ import {
 } from 'lucide-react';
 import { Brand, Plate, notify, toast } from './ui';
 import BasementMap from './BasementMap';
-import { RevenueChart, RoiBreakEvenChart, CctvFeed, EvChargingPanel } from './Charts';
+import { RevenueChart, CctvFeed, EvChargingPanel } from './Charts';
 import { EReceiptModal, QrMatrixSvg } from './SmartServices';
 import { AnimatedTicket } from '../ui/ticket-confirmation-card';
 import { AnprViewfinder } from '../ui/anpr-viewfinder';
 import { ConfirmDangerModal } from '../ui/confirm-danger-modal';
+import { ParkingFinanceBento } from '../ui/parking-finance-bento';
 import { SLOTS } from '../../lib/velora/layout';
 import { SLOT_STATUS_META, PLANS } from '../../lib/velora/constants';
 import {
@@ -77,8 +78,6 @@ import {
   revenueBreakdown,
   evOverview,
   ROI_DEFAULTS,
-  computeRoi,
-  computeRoiTimeline,
   rupiah,
   rupiahShort,
   clockSec,
@@ -144,15 +143,6 @@ const ROI_PRESETS = [
       leakagePct: 18,
     },
   },
-];
-
-const ROI_SLIDER_FIELDS = [
-  ['carSlots', 'Jumlah Slot Mobil Gedung', 50, 1000, 10, false],
-  ['motoSlots', 'Jumlah Slot Motor Gedung', 50, 1500, 10, false],
-  ['sensorCostCar', 'Biaya Node Sensor Mobil (Rp)', 150000, 800000, 25000, true],
-  ['visitorDailyCars', 'Rata-rata Tamu Mobil / Hari', 20, 600, 10, false],
-  ['avgVisitorFee', 'Rata-rata Tarif per Tamu (Rp)', 5000, 30000, 1000, true],
-  ['leakagePct', 'Kebocoran Kasir Manual (%)', 5, 30, 1, false],
 ];
 
 const SENSOR_STATUS_ICON = {
@@ -255,8 +245,6 @@ export default function AdminPortal({ state, now, onSwitchView }) {
   const todayRev = useMemo(() => todayRevenue(state, currentNow), [state, currentNow]);
   const revSummary = useMemo(() => revenueBreakdown(state, currentNow), [state, currentNow]);
   const evData = useMemo(() => evOverview(state), [state]);
-  const roi = useMemo(() => computeRoi(roiInput), [roiInput]);
-  const roiTimeline = useMemo(() => computeRoiTimeline(roiInput, 36), [roiInput]);
 
   const activeIntrusionSlot = useMemo(
     () => SLOTS.map((g) => slotView(state, g.id, currentNow)).find((v) => v.intrusion) || null,
@@ -277,16 +265,6 @@ export default function AdminPortal({ state, now, onSwitchView }) {
     () => (posQuery.trim() ? quoteExit(state, posQuery, currentNow) : null),
     [state, posQuery, currentNow]
   );
-
-  const activePresetId = useMemo(() => {
-    const found = ROI_PRESETS.find(
-      (p) =>
-        roiInput.carSlots === p.values.carSlots &&
-        roiInput.motoSlots === p.values.motoSlots &&
-        roiInput.gateLanes === p.values.gateLanes
-    );
-    return found ? found.id : null;
-  }, [roiInput.carSlots, roiInput.motoSlots, roiInput.gateLanes]);
 
   // Daftar slot yang ditampilkan di Telemetry Matrix
   const displayedSlots = useMemo(() => {
@@ -403,13 +381,6 @@ export default function AdminPortal({ state, now, onSwitchView }) {
       setQrisFailed(false);
       setCashInput('');
     }
-  };
-
-  const handleRoiFieldChange = (key, rawVal, min, max) => {
-    const parsed = Number(rawVal);
-    if (!Number.isFinite(parsed)) return;
-    const clamped = Math.max(min, Math.min(max, parsed));
-    setRoiInput((prev) => ({ ...prev, [key]: clamped }));
   };
 
   const navItems = [
@@ -1998,221 +1969,18 @@ export default function AdminPortal({ state, now, onSwitchView }) {
             </div>
           )}
 
-          {/* ==================== TAB 4: REVENUE & UPGRADED ROI B2B ==================== */}
+          {/* ==================== TAB 4: REVENUE & B2B FINANCE BENTO ==================== */}
           {section === 'revenue' && (
-            <div id="admin-panel-revenue" role="tabpanel" aria-labelledby="admin-tab-revenue" className="vp-admin-grid">
-              <div className="vp-stack" style={{ gap: 20 }}>
-                <div className="vp-card">
-                  <div className="vp-card-head" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
-                    <div>
-                      <h2 className="vp-card-title" style={{ marginBottom: 4 }}>
-                        Kalkulator Investasi &amp; ROI B2B (Proyeksi 36 Bulan)
-                      </h2>
-                      <p className="vp-card-sub">
-                        Pilih preset skala properti atau sesuaikan slider/input untuk menghitung CAPEX perangkat keras, OPEX SaaS, dan titik impas (<i>Break-Even Point</i>).
-                      </p>
-                    </div>
-                  </div>
+            <div id="admin-panel-revenue" role="tabpanel" aria-labelledby="admin-tab-revenue" className="vp-stack" style={{ gap: 20 }}>
+              <ParkingFinanceBento
+                roiInput={roiInput}
+                onChangeRoiInput={setRoiInput}
+                presets={ROI_PRESETS}
+                now={currentNow}
+              />
 
-                  {/* 3 Property Scale Presets */}
-                  <div className="mb-4">
-                    <div className="vp-tiny vp-bold vp-muted mb-2 inline-flex items-center gap-1.5">
-                      <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>PRESET SKALA PROPERTI</span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-stretch">
-                      {ROI_PRESETS.map((preset) => {
-                        const isActive = activePresetId === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => setRoiInput((prev) => ({ ...prev, ...preset.values }))}
-                            className={`flex h-full flex-col items-start justify-between gap-1 rounded-xl border p-3 text-left transition-colors min-h-[44px] ${
-                              isActive
-                                ? 'border-[#C9A227] bg-[#fffbeb] text-slate-900'
-                                : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-white'
-                            }`}
-                          >
-                            <span className="text-xs font-bold leading-snug">{preset.label}</span>
-                            <span className="text-[11px] text-slate-600 vp-num">{preset.sub}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Paired Numeric Inputs & Interactive Range Sliders */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
-                    {ROI_SLIDER_FIELDS.map(([key, label, min, max, step, isCurrency]) => {
-                      const val = Number(roiInput[key] ?? min);
-                      const pct = Math.max(0, Math.min(100, ((val - min) / Math.max(1, max - min)) * 100));
-                      return (
-                        <div key={key} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                          <div className="flex items-start justify-between gap-2 min-h-[34px] mb-1.5">
-                            <label htmlFor={`roi-${key}`} className="text-xs font-semibold text-slate-700 leading-snug">
-                              {label}
-                            </label>
-                            <span className="text-[11px] font-bold text-slate-900 vp-num shrink-0 whitespace-nowrap">
-                              {isCurrency ? rupiahShort(val) : key === 'leakagePct' ? `${val}%` : val}
-                            </span>
-                          </div>
-                          <div>
-                            <input
-                              id={`roi-${key}`}
-                              type="number"
-                              className="vp-input vp-num"
-                              style={{ padding: '7px 10px', fontSize: 13, marginBottom: 8 }}
-                              min={min}
-                              max={max}
-                              step={step}
-                              value={val}
-                              onChange={(e) => handleRoiFieldChange(key, e.target.value, min, max)}
-                            />
-                            <input
-                              type="range"
-                              aria-label={`Slider ${label}`}
-                              min={min}
-                              max={max}
-                              step={step}
-                              value={val}
-                              onChange={(e) => handleRoiFieldChange(key, e.target.value, min, max)}
-                              className="vp-range"
-                              style={{ '--pct': `${pct}%`, '--fill': '#c9a227' }}
-                            />
-                            <div className="vp-between vp-tiny vp-muted vp-num mt-1">
-                              <span>{isCurrency ? rupiahShort(min) : min}</span>
-                              <span>{isCurrency ? rupiahShort(max) : max}</span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* KPI Ringkas ROI (4 Kolom Simetris) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
-                    <div className="vp-kpi">
-                      <div className="k">Total Investasi Awal (CAPEX)</div>
-                      <div className="v vp-num">{rupiahShort(roi.capex)}</div>
-                      <div className="s vp-num">{roiInput.carSlots + roiInput.motoSlots} slot • {roiInput.gateLanes} gate</div>
-                    </div>
-                    <div className="vp-kpi">
-                      <div className="k">Manfaat Bersih / Bulan</div>
-                      <div className="v vp-num" style={{ color: '#047857' }}>{rupiahShort(roi.net)}</div>
-                      <div className="s vp-num">Benefit {rupiahShort(roi.benefit)} - OPEX {rupiahShort(roi.opex)}</div>
-                    </div>
-                    <div className="vp-kpi">
-                      <div className="k">Estimasi Balik Modal (BEP)</div>
-                      <div className="v vp-num" style={{ color: '#8a6d0b' }}>
-                        {roiTimeline.bepMonth ? `Bulan ke-${roiTimeline.bepMonth}` : Number.isFinite(roi.payback) ? `${roi.payback.toFixed(1)} bln` : '—'}
-                      </div>
-                      <div className="s vp-num">
-                        Payback {roiTimeline.paybackMonths !== null ? `${roiTimeline.paybackMonths} bln` : '—'}
-                      </div>
-                    </div>
-                    <div className="vp-kpi">
-                      <div className="k">ROI 3 Tahun (36 Bln)</div>
-                      <div className="v vp-num" style={{ color: '#047857' }}>{Math.round(roi.roi3y)}%</div>
-                      <div className="s">Return on Investment</div>
-                    </div>
-                  </div>
-
-                  {/* Break-Even Timeline Chart (36 Months) */}
-                  <div className="mt-4 pt-4 border-t border-slate-200">
-                    <h3 className="vp-card-title" style={{ marginBottom: 6 }}>
-                      Proyeksi Kurva Break-Even Point (36 Bulan)
-                    </h3>
-                    <RoiBreakEvenChart roiTimeline={roiTimeline} />
-                  </div>
-
-                  {/* Itemized CAPEX & OPEX Table (Static Table — right-aligned .num) */}
-                  <div className="mt-4">
-                    <h3 className="vp-card-title" style={{ marginBottom: 8 }}>
-                      Rincian CAPEX, OPEX &amp; Manfaat Finansial Bulanan
-                    </h3>
-                    <div className="vp-table-wrap">
-                      <table className="vp-table">
-                        <thead>
-                          <tr>
-                            <th>Komponen Finansial</th>
-                            <th>Kategori</th>
-                            <th>Keterangan Teknis</th>
-                            <th className="num">Nilai (Rp)</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr>
-                            <td>Node Sensor Ultrasonik (JSN-SR04T + ESP32)</td>
-                            <td>CAPEX</td>
-                            <td className="vp-num">{roiInput.carSlots} mobil + {roiInput.motoSlots} motor</td>
-                            <td className="num vp-num">{rupiah(roiTimeline.breakdown.sensors)}</td>
-                          </tr>
-                          <tr>
-                            <td>ESP-NOW / MQTT Gateway</td>
-                            <td>CAPEX</td>
-                            <td className="vp-num">
-                              {Math.ceil((roiInput.carSlots + roiInput.motoSlots) / Math.max(1, roiInput.gatewayPer))} unit (@ 1/{roiInput.gatewayPer} slot)
-                            </td>
-                            <td className="num vp-num">{rupiah(roiTimeline.breakdown.gateways)}</td>
-                          </tr>
-                          <tr>
-                            <td>Sistem Gate (Barrier + Kamera ANPR + RFID)</td>
-                            <td>CAPEX</td>
-                            <td className="vp-num">{roiInput.gateLanes} lajur masuk/keluar</td>
-                            <td className="num vp-num">{rupiah(roiTimeline.breakdown.gates)}</td>
-                          </tr>
-                          <tr>
-                            <td>Instalasi, Kabel &amp; Commissioning</td>
-                            <td>CAPEX</td>
-                            <td className="vp-num">{roiInput.installPct}% dari perangkat keras</td>
-                            <td className="num vp-num">{rupiah(roiTimeline.breakdown.install)}</td>
-                          </tr>
-                          <tr style={{ background: '#f8fafc', fontWeight: 700 }}>
-                            <td>Total Investasi Awal (CAPEX)</td>
-                            <td>CAPEX</td>
-                            <td>Investasi awal satu kali</td>
-                            <td className="num vp-num">{rupiah(roiTimeline.breakdown.capex)}</td>
-                          </tr>
-                          <tr>
-                            <td>Cloud SaaS &amp; Maintenance Platform</td>
-                            <td>OPEX / Bln</td>
-                            <td className="vp-num">{roiInput.carSlots + roiInput.motoSlots} slot × {rupiah(roiInput.saasPerSlot)}</td>
-                            <td className="num vp-num">- {rupiah(roiTimeline.breakdown.opex)}</td>
-                          </tr>
-                          <tr>
-                            <td>Pemulihan Kebocoran Kasir Manual</td>
-                            <td>Benefit / Bln</td>
-                            <td className="vp-num">{roiInput.leakagePct}% dari omzet tamu ({rupiahShort(roi.visitorMonthly)}/bln)</td>
-                            <td className="num vp-num" style={{ color: '#047857' }}>+ {rupiah(roi.leakageRecovered)}</td>
-                          </tr>
-                          <tr>
-                            <td>Upgrade Langganan Smart Bollard</td>
-                            <td>Benefit / Bln</td>
-                            <td className="vp-num">{roiInput.premiumSubsCount} penghuni × {rupiahShort(roiInput.premiumSubDelta)}</td>
-                            <td className="num vp-num" style={{ color: '#047857' }}>+ {rupiah(roi.premiumRevenue)}</td>
-                          </tr>
-                          <tr>
-                            <td>Efisiensi Operasional Pos Kasir</td>
-                            <td>Benefit / Bln</td>
-                            <td className="vp-num">{roiInput.staffSaved} shift × {rupiahShort(roiInput.staffCost)}</td>
-                            <td className="num vp-num" style={{ color: '#047857' }}>+ {rupiah(roi.staffSaving)}</td>
-                          </tr>
-                          <tr style={{ background: '#ecfdf5', fontWeight: 700 }}>
-                            <td>Manfaat Bersih per Bulan (Net Cashflow)</td>
-                            <td>NET / Bln</td>
-                            <td>Total Benefit dikurangi OPEX SaaS</td>
-                            <td className="num vp-num" style={{ color: '#047857' }}>{rupiah(roiTimeline.net)}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: RevenueChart + revenueBreakdown Summary */}
-              <div className="vp-stack" style={{ gap: 20 }}>
+              {/* Bottom 2-Column Live Telemetry Revenue Overview */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 <div className="vp-card">
                   <h3 className="vp-card-title" style={{ marginBottom: 8 }}>
                     Apartment Revenue Overview (12 Bulan)

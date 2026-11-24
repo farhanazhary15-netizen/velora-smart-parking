@@ -11,12 +11,19 @@ import {
   Thermometer,
   UserCheck,
 } from 'lucide-react';
-import { VeloraMark } from './ui';
+import { VeloraMark, notify } from './ui';
 import { VeloraResidenceCard } from '../ui/3d-card';
 import { IotArchitectureBeam } from '../ui/iot-beam-flow';
+import { SubscriptionCheckoutModal } from '../ui/subscription-screen';
 import BasementMap from './BasementMap';
 import { occupancy, rupiah } from '../../lib/velora/selectors';
-import { PLANS } from '../../lib/velora/constants';
+import {
+  PLANS,
+  SUBSCRIPTION_PERIODS,
+  computePlanPeriodPrice,
+} from '../../lib/velora/constants';
+import { purchaseSubscription } from '../../lib/velora/engine';
+import { run } from '../../lib/velora/store';
 
 // ============================================================================
 // LANDING PAGE (Mockup 3 — Clean White Luxury Edition)
@@ -26,6 +33,9 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
   const [fallbackNow] = useState(() => Date.now());
   const currentNow = now || state.lastTickAt || fallbackNow;
   const [previewSlotId, setPreviewSlotId] = useState('A17');
+  const [selectedPeriod, setSelectedPeriod] = useState('monthly');
+  const [subModalOpen, setSubModalOpen] = useState(false);
+  const [subModalPlan, setSubModalPlan] = useState('premium');
   const occ = useMemo(() => occupancy(state), [state]);
 
   return (
@@ -217,35 +227,98 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
       {/* ==================== PAKET LANGGANAN & MODEL BISNIS ==================== */}
       <section className="vp-section" id="pricing" style={{ paddingTop: 10 }}>
         <div className="vp-eyebrow">REVENUE &amp; MONETIZATION MODEL</div>
-        <h2>Skema Langganan Penghuni &amp; Monetisasi Pengelola Gedung</h2>
+        <h2>Skema Langganan Penghuni &amp; Konsumen Parkir</h2>
+        <p className="vp-small vp-muted" style={{ maxWidth: 680, marginTop: 6 }}>
+          Pilih durasi langganan (Harian hingga Tahunan), lengkapi plat nomor, dan uji checkout
+          pembayaran instan [Simulasi] untuk langsung menerbitkan kartu akses &amp; E-Receipt digital.
+        </p>
+
+        {/* 4-Tier Period Selector */}
+        <div
+          role="radiogroup"
+          aria-label="Pilih durasi langganan parkir"
+          className="mt-5 flex flex-wrap items-center gap-2"
+        >
+          {(['daily', 'weekly', 'monthly', 'annual']).map((periodKey) => {
+            const pMeta = SUBSCRIPTION_PERIODS[periodKey];
+            const active = selectedPeriod === periodKey;
+            return (
+              <button
+                key={periodKey}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setSelectedPeriod(periodKey)}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                }`}
+              >
+                <span>{pMeta.label}</span>
+                {pMeta.badge && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      active
+                        ? 'bg-[#E2BD45] text-[#0F172A]'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {pMeta.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
         <div className="vp-price-grid">
-          {Object.values(PLANS).map((p) => (
-            <div key={p.id} className={`vp-price ${p.id === 'premium' ? 'hl' : ''}`}>
-              <div className="vp-between">
-                <span className="vp-bold" style={{ fontSize: 17 }}>{p.name}</span>
-                {p.id === 'premium' && <span className="vp-chip occupied">Paling Populer</span>}
+          {Object.values(PLANS).map((p) => {
+            const periodMeta = SUBSCRIPTION_PERIODS[selectedPeriod] || SUBSCRIPTION_PERIODS.monthly;
+            const periodPrice = computePlanPeriodPrice(p.id, selectedPeriod);
+            return (
+              <div key={p.id} className={`vp-price ${p.id === 'premium' ? 'hl' : ''}`}>
+                <div className="vp-between">
+                  <span className="vp-bold" style={{ fontSize: 17 }}>{p.name}</span>
+                  {p.id === 'premium' && <span className="vp-chip occupied">Paling Populer</span>}
+                </div>
+                <div className="p tabular-nums">
+                  {rupiah(periodPrice)}{' '}
+                  <span className="vp-small vp-muted">{periodMeta.unitLabel}</span>
+                </div>
+                <div className="vp-tiny vp-muted tabular-nums mb-2">
+                  Aktif {periodMeta.days} hari • Basis {rupiah(p.price)}/bulan
+                </div>
+                <p className="vp-small vp-muted">{p.desc}</p>
+                <ul style={{ marginBottom: 20 }}>
+                  <li>Akses otomatis Gate A &amp; B tanpa tiket kertas</li>
+                  <li>Pantau radar ultrasonik (cm) &amp; CCTV slot via web</li>
+                  <li>Fitur Find My Vehicle &amp; rute jalan kaki dari Lift</li>
+                  {p.id !== 'basic' && <li>Kontrol jarak jauh Smart Slot Bollard Lock</li>}
+                  {p.id === 'ev' && <li>Prioritas stasiun pengisian daya EV Fast Charger</li>}
+                </ul>
+                <div className="mt-auto flex flex-col gap-2">
+                  <button
+                    type="button"
+                    className={`vp-btn block min-h-[44px] ${p.id === 'premium' ? 'gold' : 'dark'}`}
+                    onClick={() => {
+                      setSubModalPlan(p.id);
+                      setSubModalOpen(true);
+                    }}
+                  >
+                    Pilih &amp; Berlangganan
+                  </button>
+                  <button
+                    type="button"
+                    className="vp-btn sm block min-h-[44px]"
+                    onClick={() => onSwitchView && onSwitchView('resident')}
+                  >
+                    Lihat Portal Penghuni
+                  </button>
+                </div>
               </div>
-              <div className="p tabular-nums">
-                {rupiah(p.price)} <span className="vp-small vp-muted">/ bulan</span>
-              </div>
-              <p className="vp-small vp-muted">{p.desc}</p>
-              <ul style={{ marginBottom: 20 }}>
-                <li>Akses otomatis Gate A &amp; B tanpa tiket kertas</li>
-                <li>Pantau radar ultrasonik (cm) &amp; CCTV slot via web</li>
-                <li>Fitur Find My Vehicle &amp; rute jalan kaki dari Lift</li>
-                {p.id !== 'basic' && <li>Kontrol jarak jauh Smart Slot Bollard Lock</li>}
-                {p.id === 'ev' && <li>Prioritas stasiun pengisian daya EV Fast Charger</li>}
-              </ul>
-              <button
-                className={`vp-btn block mt-auto ${p.id === 'premium' ? 'gold' : 'dark'}`}
-                style={{ marginTop: 'auto' }}
-                onClick={() => onSwitchView && onSwitchView('resident')}
-              >
-                Coba di Portal Penghuni
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -270,6 +343,23 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
           </div>
         </div>
       </footer>
+
+      <SubscriptionCheckoutModal
+        open={subModalOpen}
+        onClose={() => setSubModalOpen(false)}
+        initialPlanKey={subModalPlan}
+        initialPeriodKey={selectedPeriod}
+        now={currentNow}
+        onCompletePurchase={(payload) => {
+          const res = run(purchaseSubscription, payload, currentNow);
+          notify(res);
+          return res;
+        }}
+        onGoToPortal={() => {
+          setSubModalOpen(false);
+          if (onSwitchView) onSwitchView('resident');
+        }}
+      />
     </div>
   );
 }

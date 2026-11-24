@@ -10,6 +10,8 @@ import {
   EV_STATIONS,
   EV_IDLE_GRACE_MINUTES,
   PLANS,
+  SUBSCRIPTION_PERIODS,
+  computePlanPeriodPrice,
 } from './constants.js';
 import { uid } from './seed.js';
 
@@ -842,6 +844,199 @@ export function changeResidentPlan(state, residentId, nextPlan, now = Date.now()
       resident: r,
       plan: planObj,
       receipt: trx,
+    },
+  };
+}
+
+const ALLOWED_SUB_METHODS = ['QRIS', 'E-Money', 'Tunai'];
+
+/**
+ * Proses pembelian atau perpanjangan paket langganan 4-tier (Harian / Mingguan / Bulanan / Tahunan)
+ * untuk penghuni terdaftar (residentId) maupun konsumen baru dari halaman publik.
+ */
+export function purchaseSubscription(state, payload = {}, now = Date.now()) {
+  const planKey = String(payload.planKey || 'premium').toLowerCase();
+  const periodKey = String(payload.periodKey || 'monthly').toLowerCase();
+  const paymentMethod = String(payload.paymentMethod || 'QRIS').trim();
+  const vehicleType = payload.vehicleType === 'moto' ? 'moto' : 'car';
+
+  const planObj = PLANS[planKey];
+  const periodObj = SUBSCRIPTION_PERIODS[periodKey];
+  if (!planObj) {
+    return {
+      state,
+      result: { ok: false, reasonCode: 'VALIDATION_ERROR', message: 'Paket langganan tidak valid (pilih basic, premium, atau ev).' },
+    };
+  }
+  if (!periodObj) {
+    return {
+      state,
+      result: { ok: false, reasonCode: 'VALIDATION_ERROR', message: 'Periode langganan tidak valid (harian, mingguan, bulanan, atau tahunan).' },
+    };
+  }
+  if (!ALLOWED_SUB_METHODS.includes(paymentMethod)) {
+    return {
+      state,
+      result: { ok: false, reasonCode: 'VALIDATION_ERROR', message: 'Metode pembayaran harus QRIS, E-Money, atau Tunai.' },
+    };
+  }
+
+  const rawPlate = String(payload.plate || '').trim();
+  if (!PLATE_RE.test(normPlate(rawPlate))) {
+    return {
+      state,
+      result: {
+        ok: false,
+        reasonCode: 'VALIDATION_ERROR',
+        message: 'Format plat nomor tidak valid (contoh: D 1234 ABC atau B 8899 GST).',
+      },
+    };
+  }
+
+  const formattedPlate = formatPlate(rawPlate);
+  const amount = computePlanPeriodPrice(planKey, periodKey);
+  const durationMs = periodObj.days * 24 * 3600 * 1000;
+  const s = clone(state);
+
+  let targetResident = payload.residentId
+    ? s.residents.find((x) => x.id === payload.residentId) || null
+    : null;
+  let isNewMember = false;
+
+  if (targetResident) {
+    targetResident.plan = planKey;
+    targetResident.subscriptionUntil = Math.max(targetResident.subscriptionUntil || now, now) + durationMs;
+
+    if (!Array.isArray(targetResident.vehicles)) targetResident.vehicles = [];
+    const existingVeh = targetResident.vehicles.find(
+      (v) => normPlate(v.plate) === normPlate(formattedPlate)
+    );
+    if (!existingVeh) {
+      targetResident.vehicles.push({
+        plate: formattedPlate,
+        type: vehicleType,
+        model: String(payload.model || (vehicleType === 'moto' ? 'Motor Member' : 'Mobil Member')).trim().slice(0, 48),
+        color: '#334155',
+      });
+    } else if (payload.model) {
+      existingVeh.model = String(payload.model).trim().slice(0, 48);
+    }
+
+    // Jika upgrade dari basic ke dedicated dan belum punya assignedSlot, carikan slot kosong Zone A yang belum dedicated
+    if (planKey !== 'basic' && vehicleType === 'car' && !targetResident.assignedSlot) {
+      const freeDedicated = SLOTS.find(
+        (g) =>
+          g.zone === 'A' &&
+          g.special !== 'vip' &&
+          !s.slots[g.id]?.assignedTo &&
+          !isOccupiedStatus(s.slots[g.id]?.status) &&
+          !sessionBySlot(s, g.id)
+      );
+      if (freeDedicated) {
+        targetResident.assignedSlot = freeDedicated.id;
+        s.slots[freeDedicated.id].assignedTo = targetResident.id;
+      }
+    }
+  } else {
+    const subscriberName = String(payload.subscriberName || '').trim().slice(0, 60);
+    if (!subscriberName) {
+      return {
+        state,
+        result: { ok: false, reasonCode: 'VALIDATION_ERROR', message: 'Masukkan nama pelanggan/penghuni terlebih dahulu.' },
+      };
+    }
+    isNewMember = true;
+    const newId = uid('res');
+    const unitOrOrg = String(payload.unitOrOrg || 'Civitas / Tamu Terdaftar').trim().slice(0, 60);
+    const cardNo = `VP-${String((s.residents?.length || 0) + 1).padStart(2, '0')}A`;
+
+    let assignedSlot = null;
+    if (planKey !== 'basic' && vehicleType === 'car') {
+      const freeDedicated = SLOTS.find(
+        (g) =>
+          g.zone === 'A' &&
+          g.special !== 'vip' &&
+          !s.slots[g.id]?.assignedTo &&
+          !isOccupiedStatus(s.slots[g.id]?.status) &&
+          !sessionBySlot(s, g.id)
+      );
+      if (freeDedicated) {
+        assignedSlot = freeDedicated.id;
+        s.slots[freeDedicated.id].assignedTo = newId;
+      }
+    }
+
+    targetResident = {
+      id: newId,
+      name: subscriberName,
+      unit: unitOrOrg,
+      plan: planKey,
+      card: cardNo,
+      assignedSlot,
+      subscriptionUntil: now + durationMs,
+      cardBlocked: false,
+      vehicles: [
+        {
+          plate: formattedPlate,
+          type: vehicleType,
+          model: String(payload.model || (vehicleType === 'moto' ? 'Motor Member' : 'Mobil Member')).trim().slice(0, 48),
+          color: '#334155',
+        },
+      ],
+    };
+    s.residents.unshift(targetResident);
+  }
+
+  const slotLabel = targetResident.assignedSlot || 'Pool Zone B/C';
+  const durationText = `Langganan ${periodObj.label} (${periodObj.days} hari) • ${planObj.name}`;
+  const breakdown = [
+    { label: `${planObj.name} — ${periodObj.label} (${periodObj.days} hari)`, amount },
+  ];
+
+  const trx = {
+    id: uid('trx'),
+    invoiceNo: makeInvoiceNo(now),
+    plate: formattedPlate,
+    slotId: slotLabel,
+    durationText,
+    amount,
+    method: paymentMethod,
+    at: now,
+    kind: 'subscription',
+    residentId: targetResident.id,
+    plan: planKey,
+    period: periodKey,
+    validUntil: targetResident.subscriptionUntil,
+    breakdown,
+  };
+  s.transactions.unshift(trx);
+  if (s.transactions.length > 400) s.transactions.length = 400;
+
+  const actionVerb = isNewMember ? 'Aktivasi member baru' : 'Perpanjangan/upgrade';
+  pushEvent(
+    s,
+    'success',
+    `${actionVerb} ${planObj.name} (${periodObj.label}) — ${targetResident.name} (${targetResident.card} • ${formattedPlate}) via ${paymentMethod} • ${rupiahShort(amount)}`,
+    now
+  );
+  pushNotification(
+    s,
+    'success',
+    `Langganan ${planObj.name} (${periodObj.label}) Aktif`,
+    `E-Receipt ${trx.invoiceNo}: ${targetResident.name} (${formattedPlate}) via ${paymentMethod}. Aktif s/d ${new Date(targetResident.subscriptionUntil).toLocaleDateString('id-ID')}.`,
+    now
+  );
+
+  return {
+    state: s,
+    result: {
+      ok: true,
+      message: `${planObj.name} (${periodObj.label}) aktif untuk ${formattedPlate} via ${paymentMethod}.`,
+      resident: targetResident,
+      plan: planObj,
+      period: periodObj,
+      receipt: trx,
+      validUntil: targetResident.subscriptionUntil,
     },
   };
 }

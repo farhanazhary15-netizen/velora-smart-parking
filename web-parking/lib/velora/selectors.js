@@ -265,7 +265,7 @@ export function revenueBreakdown(s, now = Date.now()) {
 }
 
 // ---------------------------------------------------------------------------
-// Kalkulator ROI B2B (untuk pitching ke pengelola gedung)
+// Kalkulator ROI B2B & Model Keuangan Lengkap (untuk pitching pengelola gedung)
 // ---------------------------------------------------------------------------
 export const ROI_DEFAULTS = {
   carSlots: 200,
@@ -285,6 +285,21 @@ export const ROI_DEFAULTS = {
   leakagePct: 15, // kebocoran kasir manual yang berhasil diselamatkan sistem cashless
   staffSaved: 2,
   staffCost: 4800000,
+  // Parameter COGS, EV, OPEX & Member B2B
+  qrisSharePct: 80,
+  qrisMdrPct: 0.7,
+  evDailySessions: 12,
+  evAvgKwh: 18,
+  evTariffPerKwh: 2466,
+  evPlnCostPerKwh: 1444,
+  cloudVarPerSlot: 1500,
+  operatorCount: 2,
+  operatorSalary: 4800000,
+  internetAndPowerFixed: 2200000,
+  bollardCount: 20,
+  bollardUnitCost: 1850000,
+  vipDailyBookings: 10,
+  baseMemberCount: 90,
 };
 
 export function computeRoi(i = ROI_DEFAULTS) {
@@ -349,6 +364,191 @@ export function computeRoiTimeline(i = ROI_DEFAULTS, months = 36) {
     benefit: roi.benefit,
     net: roi.net,
     roi3y: roi.roi3y,
+  };
+}
+
+const SCENARIO_MULTIPLIERS = {
+  conservative: 0.75,
+  realistic: 1.0,
+  optimistic: 1.25,
+};
+
+/**
+ * Model Keuangan Bisnis Lengkap B2B Smart Parking (Revenue, CAPEX, COGS, OPEX, Gross Margin, BEP Waktu & Volume).
+ * 100% deterministik tanpa Math.random().
+ */
+export function computeFinancialModel(roiInput = ROI_DEFAULTS, scenario = 'realistic', horizonMonths = 36) {
+  const inp = { ...ROI_DEFAULTS, ...(roiInput || {}) };
+  const mult = SCENARIO_MULTIPLIERS[scenario] ?? 1.0;
+  const totalSlots = Math.max(1, Math.round((inp.carSlots || 0) + (inp.motoSlots || 0)));
+
+  // 1. CAPEX
+  const sensors = inp.carSlots * inp.sensorCostCar + inp.motoSlots * inp.sensorCostMoto;
+  const gateways = Math.ceil(totalSlots / Math.max(1, inp.gatewayPer)) * inp.gatewayCost;
+  const gates = inp.gateLanes * inp.gateLaneCost;
+  const bollards = Math.max(0, inp.bollardCount) * Math.max(0, inp.bollardUnitCost);
+  const hardware = sensors + gateways + gates + bollards;
+  const install = Math.round(hardware * (inp.installPct / 100));
+  const totalCapex = hardware + install;
+
+  // 2. 5 Sumber Pendapatan Bulanan (Revenues)
+  const projectedDailyCars = Math.round(inp.visitorDailyCars * mult);
+  const memberSubscription =
+    Math.max(0, inp.baseMemberCount) * PLANS.basic.price +
+    Math.round(Math.max(0, inp.premiumSubsCount) * mult) * PLANS.premium.price;
+  const visitorHourly = projectedDailyCars * inp.avgVisitorFee * 30;
+  const vipBooking = Math.round(Math.max(0, inp.vipDailyBookings) * mult) * (TARIFF.bookingFee * 2) * 30;
+  const evCharging = Math.round(
+    Math.max(0, inp.evDailySessions) * mult * inp.evAvgKwh * inp.evTariffPerKwh * 30
+  );
+  const leakageRecovered = Math.round(visitorHourly * (inp.leakagePct / 100));
+  const totalRevenue = memberSubscription + visitorHourly + vipBooking + evCharging + leakageRecovered;
+
+  // 3. COGS Bulanan (HPP)
+  const qrisMdr = Math.round(totalRevenue * (inp.qrisSharePct / 100) * (inp.qrisMdrPct / 100));
+  const evPlnEnergy = Math.round(
+    Math.max(0, inp.evDailySessions) * mult * inp.evAvgKwh * inp.evPlnCostPerKwh * 30
+  );
+  const cloudTelemetry = totalSlots * inp.cloudVarPerSlot;
+  const totalCogs = qrisMdr + evPlnEnergy + cloudTelemetry;
+
+  // 4. Gross Profit & Margin
+  const grossProfit = totalRevenue - totalCogs;
+  const grossMarginPct = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+
+  // 5. OPEX Tetap Bulanan
+  const saasLicense = totalSlots * inp.saasPerSlot;
+  const operatorPayroll = Math.max(0, inp.operatorCount) * Math.max(0, inp.operatorSalary);
+  const maintenanceReserve = Math.round((totalCapex * 0.015) / 12);
+  const facilityFixed = Math.max(0, inp.internetAndPowerFixed);
+  const totalOpex = saasLicense + operatorPayroll + maintenanceReserve + facilityFixed;
+
+  // 6. Efisiensi SDM & Laba Bersih Operasional (EBITDA)
+  const staffSaving = Math.max(0, inp.staffSaved) * Math.max(0, inp.staffCost);
+  const netOperatingProfit = grossProfit - totalOpex;
+  const netBenefitWithSaving = netOperatingProfit + staffSaving;
+  const operatingMarginPct = totalRevenue > 0 ? (netOperatingProfit / totalRevenue) * 100 : 0;
+
+  // 7. BEP Waktu, BEP Volume Harian, ARPS & ROI 3 Tahun
+  const paybackMonths =
+    netOperatingProfit > 0 ? Number((totalCapex / netOperatingProfit).toFixed(1)) : null;
+  const netPerVisitorCar = Math.max(
+    1000,
+    inp.avgVisitorFee * (1 - (inp.qrisSharePct / 100) * (inp.qrisMdrPct / 100))
+  );
+  const bepDailyCars = Math.ceil(totalOpex / (netPerVisitorCar * 30));
+  const arps = Math.round(totalRevenue / totalSlots);
+  const roi3yPct = totalCapex > 0 ? ((netOperatingProfit * 36 - totalCapex) / totalCapex) * 100 : 0;
+
+  // 8. Kurva Timeline (0..horizonMonths)
+  const monthsCount = Math.max(1, Math.min(60, Math.round(Number(horizonMonths) || 36)));
+  const timeline = [];
+  let bepMonth = null;
+  for (let m = 0; m <= monthsCount; m++) {
+    const cumulativeGrossProfit = grossProfit * m;
+    const cumulativeTotalOutflow = totalCapex + totalOpex * m;
+    const cumulativeNetCashflow = netOperatingProfit * m - totalCapex;
+    if (bepMonth === null && m > 0 && cumulativeGrossProfit >= cumulativeTotalOutflow) {
+      bepMonth = m;
+    }
+    timeline.push({
+      month: m,
+      cumulativeGrossProfit,
+      cumulativeTotalOutflow,
+      cumulativeNetCashflow,
+    });
+  }
+
+  // 9. Strip Harian Deterministik 30 Hari (tanpa Math.random)
+  const baseDailyRev = totalRevenue / 30;
+  const daily30 = [];
+  for (let dIdx = 0; dIdx < 30; dIdx++) {
+    const weeklyCycle = 1 + 0.14 * Math.sin(((dIdx % 7) / 7) * Math.PI * 2 + 0.4);
+    const monthTrend = 0.94 + (dIdx / 29) * 0.12;
+    const factor = weeklyCycle * monthTrend;
+    const revenue = Math.round((baseDailyRev * factor) / 1000) * 1000;
+    const cars = Math.max(1, Math.round(projectedDailyCars * factor));
+    const deltaPct = Number(((factor - 1) * 100).toFixed(1));
+    daily30.push({
+      dayOffset: 29 - dIdx,
+      dayNumber: dIdx + 1,
+      revenue,
+      cars,
+      deltaPct,
+    });
+  }
+
+  // 10. Perbandingan Parkir Manual vs Velora Smart Parking
+  const manualVisitorHourly = Math.max(0, visitorHourly - leakageRecovered);
+  const manualMemberRev = Math.max(0, inp.baseMemberCount) * PLANS.basic.price;
+  const manualRevenue = manualMemberRev + manualVisitorHourly;
+  const manualStaffPayroll = operatorPayroll + staffSaving;
+  const manualOpex = manualStaffPayroll + facilityFixed;
+  const manualNetProfit = manualRevenue - manualOpex;
+
+  return {
+    scenario,
+    scenarioMultiplier: mult,
+    totalSlots,
+    capex: {
+      sensors,
+      gateways,
+      gates,
+      bollards,
+      hardware,
+      install,
+      totalCapex,
+    },
+    revenues: {
+      memberSubscription,
+      visitorHourly,
+      vipBooking,
+      evCharging,
+      leakageRecovered,
+      totalRevenue,
+    },
+    cogs: {
+      qrisMdr,
+      evPlnEnergy,
+      cloudTelemetry,
+      totalCogs,
+    },
+    grossProfit,
+    grossMarginPct,
+    opex: {
+      saasLicense,
+      operatorPayroll,
+      maintenanceReserve,
+      facilityFixed,
+      totalOpex,
+    },
+    staffSaving,
+    netOperatingProfit,
+    netBenefitWithSaving,
+    operatingMarginPct,
+    paybackMonths,
+    bepMonth,
+    bepDailyCars,
+    projectedDailyCars,
+    arps,
+    roi3yPct,
+    timeline,
+    daily30,
+    comparison: {
+      manual: {
+        revenue: manualRevenue,
+        cogs: 0,
+        opex: manualOpex,
+        netProfit: manualNetProfit,
+      },
+      velora: {
+        revenue: totalRevenue,
+        cogs: totalCogs,
+        opex: totalOpex,
+        netProfit: netOperatingProfit,
+      },
+      monthlyNetDelta: netOperatingProfit - manualNetProfit,
+    },
   };
 }
 

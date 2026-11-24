@@ -43,8 +43,14 @@ import {
   QrMatrixSvg,
 } from './SmartServices';
 import { AccessPassCard } from '../ui/access-pass-card';
+import { SubscriptionCheckoutModal } from '../ui/subscription-screen';
 import { SLOTS, SLOT_MAP, walkDirections } from '../../lib/velora/layout';
-import { TARIFF, PLANS } from '../../lib/velora/constants';
+import {
+  TARIFF,
+  PLANS,
+  SUBSCRIPTION_PERIODS,
+  computePlanPeriodPrice,
+} from '../../lib/velora/constants';
 import {
   setDistance,
   setBollard,
@@ -59,7 +65,7 @@ import {
   assignEvFromQueue,
   addEvQueueItem,
   toggleBlockAccessCard,
-  changeResidentPlan,
+  purchaseSubscription,
   isSubscriptionActive,
 } from '../../lib/velora/engine';
 import { run } from '../../lib/velora/store';
@@ -127,6 +133,9 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [selectedPeriod, setSelectedPeriod] = useState('monthly');
+  const [subModalOpen, setSubModalOpen] = useState(false);
+  const [subModalPlan, setSubModalPlan] = useState('premium');
   const [findQuery, setFindQuery] = useState('');
 
   // Form state untuk Booking Slot (valid Indonesian plate format)
@@ -864,13 +873,13 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               }}
             />
 
-            {/* Paket Langganan & Tier Upgrade Simulator (3-Kolom Simetris) */}
+            {/* Paket Langganan & Tier Upgrade Simulator (4-Durasi & Checkout Interaktif) */}
             <div className="vp-card">
-              <div className="vp-card-head" style={{ marginBottom: 12 }}>
+              <div className="vp-card-head" style={{ marginBottom: 10 }}>
                 <div>
                   <h3 className="vp-card-title">Paket Langganan Penghuni</h3>
                   <p className="vp-card-sub">
-                    Simulasi upgrade atau perpanjangan paket kartu {activeResident?.card}
+                    [Simulasi] Pilih durasi &amp; lakukan checkout pembayaran kartu {activeResident?.card}
                   </p>
                 </div>
                 <span className={`vp-chip ${isResidentSubActive ? 'free' : 'danger'}`}>
@@ -883,12 +892,53 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 </span>
               </div>
 
+              {/* Selector 4-Durasi: Harian | Mingguan | Bulanan | Tahunan */}
+              <div
+                role="radiogroup"
+                aria-label="Pilih durasi langganan penghuni"
+                className="flex flex-wrap items-center gap-1.5 mb-3"
+              >
+                {(['daily', 'weekly', 'monthly', 'annual']).map((periodKey) => {
+                  const pMeta = SUBSCRIPTION_PERIODS[periodKey];
+                  const isPeriodActive = selectedPeriod === periodKey;
+                  return (
+                    <button
+                      key={periodKey}
+                      type="button"
+                      role="radio"
+                      aria-checked={isPeriodActive}
+                      onClick={() => setSelectedPeriod(periodKey)}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        isPeriodActive
+                          ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{pMeta.label}</span>
+                      {pMeta.badge && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            isPeriodActive
+                              ? 'bg-[#E2BD45] text-[#0F172A]'
+                              : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          {pMeta.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
                 {(['basic', 'premium', 'ev']).map((planKey) => {
                   const planObj = PLANS[planKey];
                   const meta = PLAN_FEATURES[planKey];
                   const PlanIcon = meta.Icon;
                   const isCurrent = activeResident?.plan === planKey;
+                  const periodMeta = SUBSCRIPTION_PERIODS[selectedPeriod] || SUBSCRIPTION_PERIODS.monthly;
+                  const periodPrice = computePlanPeriodPrice(planKey, selectedPeriod);
                   return (
                     <div
                       key={planKey}
@@ -908,7 +958,10 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                               {planObj.name}
                             </div>
                             <div className="text-[11px] font-bold text-amber-800 vp-num">
-                              {rupiahShort(planObj.price)}/bln
+                              {rupiahShort(periodPrice)}
+                              <span className="font-medium text-slate-600">
+                                {periodMeta.unitLabel.replace(' / ', '/')}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -935,13 +988,14 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       <button
                         type="button"
                         className={`vp-btn sm block min-h-[44px] mt-auto ${isCurrent ? 'dark' : 'gold'}`}
-                        onClick={() =>
-                          notify(run(changeResidentPlan, activeResident?.id, planKey, currentNow))
-                        }
+                        onClick={() => {
+                          setSubModalPlan(planKey);
+                          setSubModalOpen(true);
+                        }}
                       >
                         {isCurrent
-                          ? `Perpanjang (+30h)`
-                          : `Pilih ${rupiahShort(planObj.price)}`}
+                          ? `Perpanjang (+${periodMeta.days}h)`
+                          : `Checkout ${rupiahShort(periodPrice)}`}
                       </button>
                     </div>
                   );
@@ -1384,6 +1438,24 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
           } else {
             toast('Tidak ada kendaraan terparkir untuk dikeluarkan.', 'warn');
           }
+        }}
+      />
+
+      {/* ==================== MODAL CHECKOUT LANGGANAN 4-DURASI ==================== */}
+      <SubscriptionCheckoutModal
+        open={subModalOpen}
+        onClose={() => setSubModalOpen(false)}
+        initialPlanKey={subModalPlan}
+        initialPeriodKey={selectedPeriod}
+        activeResident={activeResident}
+        now={currentNow}
+        onCompletePurchase={(payload) => {
+          const res = run(purchaseSubscription, payload, currentNow);
+          notify(res);
+          if (res?.ok && res?.resident?.id) {
+            setSelectedResidentId(res.resident.id);
+          }
+          return res;
         }}
       />
 
