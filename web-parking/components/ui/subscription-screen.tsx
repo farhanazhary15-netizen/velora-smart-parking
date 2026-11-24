@@ -13,11 +13,13 @@ import {
   CheckCircle2,
   CreditCard,
   Crown,
+  Lock,
   MessageCircle,
   Printer,
   QrCode,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   Wallet,
   X,
   Zap,
@@ -81,11 +83,23 @@ export interface PurchaseResult {
   };
 }
 
+export interface SubscriptionPlanCardProps {
+  planKey: PlanKey;
+  selectedPeriod: PeriodKey;
+  onSelectPeriod: (period: PeriodKey) => void;
+  onSubscribe: (planKey: PlanKey, periodKey: PeriodKey) => void;
+  isCurrentPlan?: boolean;
+  currentCardLabel?: string;
+  compact?: boolean;
+  className?: string;
+}
+
 export interface SubscriptionCheckoutModalProps {
   open: boolean;
   onClose: () => void;
   initialPlanKey?: PlanKey;
   initialPeriodKey?: PeriodKey;
+  initialStep?: 1 | 2;
   activeResident?: SubscriptionResidentProfile | null;
   now?: number;
   onCompletePurchase: (payload: PurchasePayload) => PurchaseResult | void;
@@ -102,50 +116,259 @@ function isPlateValid(raw: string) {
   return PLATE_VALID_RE.test(clean);
 }
 
-const PLAN_DETAILS: Record<
+const PLAN_CONFIG: Record<
   PlanKey,
   {
+    shortLabel: string;
     badge: string;
+    bannerImage: string;
     Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-    features: Array<{ text: string; included: boolean }>;
+    features: Array<{
+      text: string;
+      included: boolean;
+      Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+    }>;
   }
 > = {
   basic: {
+    shortLabel: "BASIC",
     badge: "Hemat",
+    bannerImage: "/assets/bg-white-exterior.jpg",
     Icon: ShieldCheck,
     features: [
-      { text: "1 akses slot mobil pool (Zone B) tanpa tiket kertas", included: true },
-      { text: "1 akses motor smart pod (Zone C)", included: true },
-      { text: "Pantau radar jarak cm & E-Receipt otomatis", included: true },
-      { text: "Slot dedicated & Smart Slot Bollard Lock", included: false },
+      { text: "1 akses slot mobil pool (Zone B) nir-kertas", included: true, Icon: Smartphone },
+      { text: "1 akses motor smart pod (Zone C)", included: true, Icon: Lock },
+      { text: "Radar jarak cm & E-Receipt otomatis", included: true, Icon: ShieldCheck },
+      { text: "Slot dedicated & Smart Slot Bollard Lock", included: false, Icon: Lock },
     ],
   },
   premium: {
-    badge: "Populer",
+    shortLabel: "PREMIUM",
+    badge: "Paling Populer",
+    bannerImage: "/assets/bg-white-interior.jpg",
     Icon: Crown,
     features: [
-      { text: "1 slot mobil dedicated (Zone A) milik Anda", included: true },
-      { text: "Kontrol penuh Smart Slot Bollard Lock + Anti-Intrusi", included: true },
-      { text: "1 akses motor smart pod (Zone C)", included: true },
-      { text: "Prioritas antrean pengisian EV Fast Charger", included: false },
+      { text: "1 slot mobil dedicated (Zone A) milik Anda", included: true, Icon: ShieldCheck },
+      { text: "Kontrol Smart Slot Bollard Lock + Anti-Intrusi", included: true, Icon: Lock },
+      { text: "1 akses motor smart pod (Zone C) & radar cm", included: true, Icon: Smartphone },
+      { text: "Prioritas antrean pengisian EV Fast Charger", included: false, Icon: Zap },
     ],
   },
   ev: {
+    shortLabel: "EV+",
     badge: "EV Ready",
+    bannerImage: "/assets/map-3d.jpg",
     Icon: Zap,
     features: [
-      { text: "1 slot mobil dedicated (Zone A) + Smart Bollard Lock", included: true },
-      { text: "Prioritas stasiun EV Charging (B01–B04) & monitor SoC%", included: true },
-      { text: "Peringatan otomatis EV Idle Fee sebelum overstay", included: true },
-      { text: "1 akses motor smart pod (Zone C)", included: true },
+      { text: "1 slot mobil dedicated + proteksi Smart Bollard", included: true, Icon: Lock },
+      { text: "Prioritas antrean stasiun EV Fast Charger (B01–B04)", included: true, Icon: Zap },
+      { text: "Pantau kWh & timer idle real-time via portal", included: true, Icon: Smartphone },
+      { text: "1 akses motor smart pod (Zone C)", included: true, Icon: ShieldCheck },
     ],
   },
 };
+
+/* -------------------------------------------------------------------------- */
+/*  1. Inline Dark SubscriptionScreen Card (Landing #pricing & Portal Cards)  */
+/* -------------------------------------------------------------------------- */
+
+export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
+  planKey,
+  selectedPeriod,
+  onSelectPeriod,
+  onSubscribe,
+  isCurrentPlan = false,
+  currentCardLabel,
+  compact = false,
+  className,
+}) => {
+  const shouldReduceMotion = useReducedMotion();
+  const planObj = PLANS[planKey];
+  const cfg = PLAN_CONFIG[planKey];
+  const TierIcon = cfg.Icon;
+  const isHighlighted = planKey === "premium" || isCurrentPlan;
+
+  return (
+    <article
+      className={cn(
+        "relative flex h-full w-full flex-col justify-end overflow-hidden rounded-[26px] border bg-[#0B0D12] text-[#F8FAFC] shadow-xl",
+        isHighlighted ? "border-[#E2BD45]" : "border-[#242938]",
+        className
+      )}
+    >
+      {/* Architectural Photo Banner (Zero <img> warning via CSS backgroundImage) */}
+      <div className={cn("relative w-full shrink-0", compact ? "h-24" : "h-32")}>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: `url(${cfg.bannerImage})` }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(11, 13, 18, 0.35) 0%, rgba(11, 13, 18, 0.94) 100%)",
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between gap-2 px-4 pt-3.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0D12]/90 px-2.5 py-1 text-[10.5px] font-semibold text-[#E2E8F0]">
+            <TierIcon className="h-3.5 w-3.5 text-[#E2BD45]" aria-hidden />
+            <span>{currentCardLabel ? `Kartu ${currentCardLabel}` : "Velora Access Pass"}</span>
+          </span>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide",
+              isHighlighted
+                ? "bg-[#E2BD45] text-[#0F172A]"
+                : "border border-[#2E3548] bg-[#13161F] text-[#E2E8F0]"
+            )}
+          >
+            {isCurrentPlan ? "Aktif" : cfg.badge}
+          </span>
+        </div>
+      </div>
+
+      {/* Rounded-t-3xl Obsidian Sheet matching SubscriptionScreen anatomy */}
+      <div className="relative z-10 -mt-5 flex flex-1 flex-col items-center rounded-t-3xl border-t border-[#262C3D] bg-[#12151E] px-5 pt-9 pb-5">
+        {/* Centered Overlapping Emblem */}
+        <div
+          aria-hidden="true"
+          className="absolute -top-7 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-2xl border-2 border-[#E2BD45]/75 bg-[#0B0D12] shadow-lg"
+        >
+          <VeloraMark size={30} />
+        </div>
+
+        {/* Title matching `{appName} <span className="text-primary">{planType}</span>` */}
+        <div className="mt-2 text-center">
+          <h3 className="text-xl font-bold tracking-tight text-[#F8FAFC]">
+            Velora Park{" "}
+            <span className="font-semibold text-[#E2BD45]">{cfg.shortLabel}</span>
+          </h3>
+          <p className="mt-1 text-xs text-[#9BA8BE]">{planObj.desc}</p>
+        </div>
+
+        {/* Features List */}
+        <ul className="mt-4 w-full space-y-2.5 self-start text-xs">
+          {cfg.features.map((feat, idx) => {
+            const FeatIcon = feat.Icon;
+            return (
+              <li
+                key={idx}
+                className={cn(
+                  "flex items-center gap-2.5",
+                  feat.included ? "text-[#E2E8F0]" : "text-[#64748B] line-through"
+                )}
+              >
+                <FeatIcon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    feat.included ? "text-[#E2BD45]" : "text-[#475569]"
+                  )}
+                  aria-hidden
+                />
+                <span>{feat.text}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* 4-Tier Period Radio Options matching SubscriptionScreen RadioGroup */}
+        <div
+          role="radiogroup"
+          aria-label={`Pilih durasi langganan ${planObj.name}`}
+          className="mt-5 w-full space-y-2"
+        >
+          {(["daily", "weekly", "monthly", "annual"] as PeriodKey[]).map((periodKey) => {
+            const period = SUBSCRIPTION_PERIODS[periodKey];
+            const price = computePlanPeriodPrice(planKey, periodKey);
+            const checked = selectedPeriod === periodKey;
+            return (
+              <button
+                key={periodKey}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                onClick={() => onSelectPeriod(periodKey)}
+                className={cn(
+                  "flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition-colors",
+                  checked
+                    ? "border-[#E2BD45] bg-[#242015]"
+                    : "border-[#222736] bg-[#181C28] hover:border-[#333B52] hover:bg-[#1E2332]"
+                )}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                      checked ? "border-[#E2BD45]" : "border-[#64748B]"
+                    )}
+                  >
+                    <AnimatePresence initial={false}>
+                      {checked && (
+                        <motion.span
+                          initial={shouldReduceMotion ? { scale: 1 } : { scale: 0 }}
+                          animate={{ scale: 1 }}
+                          exit={shouldReduceMotion ? { opacity: 0 } : { scale: 0 }}
+                          transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+                          className="h-2.5 w-2.5 rounded-full bg-[#E2BD45]"
+                        />
+                      )}
+                    </AnimatePresence>
+                  </span>
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
+                    <span className="text-sm font-bold text-[#F8FAFC] tabular-nums">
+                      {rupiah(price)}
+                    </span>
+                    <span className="text-xs text-[#9BA8BE]">{period.label}</span>
+                  </div>
+                </div>
+                {period.badge && (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold",
+                      checked || periodKey === "annual" || periodKey === "weekly"
+                        ? "bg-[#E2BD45] text-[#0F172A]"
+                        : "bg-[#232838] text-[#CBD5E1]"
+                    )}
+                  >
+                    {period.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Full-Width CTA */}
+        <button
+          type="button"
+          onClick={() => onSubscribe(planKey, selectedPeriod)}
+          className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-4 py-2.5 text-sm font-bold text-[#0F172A] transition-colors hover:bg-[#edd172]"
+        >
+          <span>{isCurrentPlan ? "Perpanjang Paket" : "Berlangganan Sekarang"}</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+
+        {/* Footer Text */}
+        <p className="mt-3 text-center text-[11px] text-[#9BA8BE]">
+          [Simulasi] Aktivasi kartu &amp; E-Receipt instan. Batalkan kapan saja.
+        </p>
+      </div>
+    </article>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/*  2. Dark Obsidian 3-Step Checkout Modal (SubscriptionScreen Anatomy)       */
+/* -------------------------------------------------------------------------- */
 
 function SubscriptionCheckoutDialog({
   onClose,
   initialPlanKey = "premium",
   initialPeriodKey = "monthly",
+  initialStep = 1,
   activeResident = null,
   now,
   onCompletePurchase,
@@ -154,7 +377,8 @@ function SubscriptionCheckoutDialog({
 }: Omit<SubscriptionCheckoutModalProps, "open">) {
   const shouldReduceMotion = useReducedMotion();
   const firstVeh = activeResident?.vehicles?.[0];
-  const [step, setStep] = React.useState<1 | 2 | 3>(1);
+
+  const [step, setStep] = React.useState<1 | 2 | 3>(initialStep);
   const [selectedPlan, setSelectedPlan] = React.useState<PlanKey>(initialPlanKey);
   const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>(initialPeriodKey);
   const [subscriberName, setSubscriberName] = React.useState<string>(activeResident?.name || "");
@@ -172,7 +396,6 @@ function SubscriptionCheckoutDialog({
   const [formError, setFormError] = React.useState<string>("");
   const [purchaseResult, setPurchaseResult] = React.useState<PurchaseResult | null>(null);
 
-  // Tutup dengan tombol Escape
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -184,8 +407,7 @@ function SubscriptionCheckoutDialog({
   const currentPlan = PLANS[selectedPlan];
   const currentPeriod = SUBSCRIPTION_PERIODS[selectedPeriod];
   const totalPrice = computePlanPeriodPrice(selectedPlan, selectedPeriod);
-  const planMeta = PLAN_DETAILS[selectedPlan];
-  const PlanIcon = planMeta.Icon;
+  const planCfg = PLAN_CONFIG[selectedPlan];
 
   const parsedCash = Number(String(cashInput || "").replace(/[^0-9]/g, "")) || 0;
   const cashChange = parsedCash - totalPrice;
@@ -261,659 +483,655 @@ function SubscriptionCheckoutDialog({
 
   return (
     <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sub-checkout-title"
-          initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
-          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
-          onMouseDown={onClose}
-          className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-slate-950/60 p-0 sm:p-4"
-        >
-          <motion.div
-            initial={
-              shouldReduceMotion
-                ? false
-                : { opacity: 0, y: 16, scale: 0.98 }
-            }
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={
-              shouldReduceMotion
-                ? undefined
-                : { opacity: 0, y: 12, scale: 0.98 }
-            }
-            transition={
-              shouldReduceMotion
-                ? { duration: 0 }
-                : { duration: 0.2, ease: motionEase }
-            }
-            onMouseDown={(e) => e.stopPropagation()}
-            className={cn(
-              "relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl",
-              className
-            )}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sub-checkout-title"
+      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+      onMouseDown={onClose}
+      className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
+    >
+      <motion.div
+        initial={
+          shouldReduceMotion
+            ? false
+            : { y: 32, opacity: 0 }
+        }
+        animate={{ y: 0, opacity: 1 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { y: 24, opacity: 0 }}
+        transition={
+          shouldReduceMotion ? { duration: 0 } : { duration: 0.24, ease: motionEase }
+        }
+        onMouseDown={(e) => e.stopPropagation()}
+        className={cn(
+          "relative flex max-h-[94vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-[28px] border border-[#262C3D] bg-[#0B0D12] text-[#F8FAFC] shadow-2xl",
+          className
+        )}
+      >
+        {/* Top Dark Architectural Banner matching SubscriptionScreen */}
+        <div className="relative h-28 shrink-0 w-full">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${planCfg.bannerImage})` }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(11, 13, 18, 0.42) 0%, rgba(11, 13, 18, 0.96) 100%)",
+            }}
+          />
+          <div className="relative z-10 flex items-center justify-between gap-2 px-4 pt-3.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E2BD45] px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F172A]">
+              <span>[Simulasi] Langkah {step}/3</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup jendela langganan"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/80 text-white hover:bg-black"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Rounded-t-3xl Obsidian Body Shell */}
+        <div className="relative z-10 -mt-5 flex flex-1 flex-col rounded-t-3xl border-t border-[#262C3D] bg-[#12151E] min-h-0">
+          {/* Centered Floating Emblem */}
+          <div
+            aria-hidden="true"
+            className="absolute -top-7 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-2xl border-2 border-[#E2BD45]/80 bg-[#0B0D12] shadow-lg"
           >
-            {/* Solid High-Contrast Header */}
-            <div className="flex items-center justify-between gap-3 bg-[#0F172A] px-5 py-4 text-white">
-              <div className="flex items-center gap-3 min-w-0">
-                <VeloraMark size={34} />
-                <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E2BD45] px-2 py-0.5 text-[10px] font-extrabold text-[#0F172A]">
-                    <span>Simulasi Checkout Langganan</span>
-                  </div>
-                  <h2 id="sub-checkout-title" className="mt-0.5 truncate text-base font-bold">
-                    {currentPlan.name} • {currentPeriod.label}
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup jendela langganan"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-slate-800 text-white hover:bg-slate-700"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+            <VeloraMark size={30} />
+          </div>
 
-            {/* 3-Step Indicator */}
-            <div className="grid grid-cols-3 gap-1 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-bold">
-              {[
-                { num: 1, label: "1. Paket & Durasi" },
-                { num: 2, label: "2. Bayar [Simulasi]" },
-                { num: 3, label: "3. Aktif & Struk" },
-              ].map((item) => {
-                const isActive = step === item.num;
-                const isDone = step > item.num;
-                return (
-                  <div
-                    key={item.num}
-                    className={cn(
-                      "flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-center",
-                      isActive
-                        ? "bg-[#E2BD45] text-[#0F172A]"
-                        : isDone
-                          ? "bg-emerald-100 text-emerald-900"
-                          : "text-slate-500"
-                    )}
-                  >
-                    {isDone && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{item.label}</span>
-                  </div>
-                );
-              })}
-            </div>
+          {/* Title Bar + Step Progress */}
+          <div className="shrink-0 border-b border-[#222736] px-5 pt-9 pb-3 text-center">
+            <h2
+              id="sub-checkout-title"
+              className="text-lg font-bold tracking-tight text-[#F8FAFC]"
+            >
+              Velora Park{" "}
+              <span className="font-semibold text-[#E2BD45]">{planCfg.shortLabel}</span>
+            </h2>
+            <p className="text-[11.5px] text-[#9BA8BE] tabular-nums">
+              {currentPlan.name} · {currentPeriod.label} ({currentPeriod.days} hari)
+            </p>
+          </div>
 
-            {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {step === 1 && (
-                <>
-                  {/* Tier Selector */}
-                  <div>
-                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
-                      Pilih Tier Layanan
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["basic", "premium", "ev"] as PlanKey[]).map((key) => {
-                        const p = PLANS[key];
-                        const active = selectedPlan === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => setSelectedPlan(key)}
-                            className={cn(
-                              "flex min-h-[48px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors",
-                              active
-                                ? "border-[#0F172A] bg-[#0F172A] text-white"
-                                : "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
-                            )}
-                          >
-                            <span className="text-xs font-bold truncate w-full">
-                              {p.name.replace("Resident ", "")}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-[11px] tabular-nums",
-                                active ? "text-[#E2BD45]" : "text-slate-600"
-                              )}
-                            >
-                              {rupiah(p.price)}/bln
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Benefit Summary of Selected Tier */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                        <PlanIcon className="h-4 w-4 text-[#8a6d0b]" aria-hidden />
-                        <span>Keuntungan {currentPlan.name}</span>
-                      </span>
-                      <span className="rounded-full bg-[#E2BD45] px-2.5 py-0.5 text-[10px] font-bold text-[#0F172A]">
-                        {planMeta.badge}
-                      </span>
-                    </div>
-                    <ul className="space-y-1.5 text-xs">
-                      {planMeta.features.map((f, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          {f.included ? (
-                            <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                          ) : (
-                            <X className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                          )}
-                          <span className={f.included ? "text-slate-800" : "text-slate-400 line-through"}>
-                            {f.text}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* 4-Tier Period RadioGroup */}
-                  <div>
-                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
-                      Pilih Durasi Langganan (4-Tier)
-                    </div>
-                    <div
-                      role="radiogroup"
-                      aria-label="Pilih periode durasi langganan"
-                      className="space-y-2"
-                    >
-                      {(["daily", "weekly", "monthly", "annual"] as PeriodKey[]).map((pKey) => {
-                        const period = SUBSCRIPTION_PERIODS[pKey];
-                        const price = computePlanPeriodPrice(selectedPlan, pKey);
-                        const checked = selectedPeriod === pKey;
-                        return (
-                          <button
-                            key={pKey}
-                            type="button"
-                            role="radio"
-                            aria-checked={checked}
-                            onClick={() => setSelectedPeriod(pKey)}
-                            className={cn(
-                              "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-2.5 text-left transition-colors",
-                              checked
-                                ? "border-[#0F172A] bg-[#fffbeb]"
-                                : "border-slate-200 bg-white hover:bg-slate-50"
-                            )}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span
-                                className={cn(
-                                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                                  checked ? "border-[#0F172A]" : "border-slate-400"
-                                )}
-                                aria-hidden="true"
-                              >
-                                {checked && <span className="h-2.5 w-2.5 rounded-full bg-[#0F172A]" />}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="text-sm font-bold text-slate-900 tabular-nums">
-                                  {rupiah(price)}{" "}
-                                  <span className="text-xs font-medium text-slate-600">
-                                    {period.unitLabel}
-                                  </span>
-                                </div>
-                                <div className="text-[11px] text-slate-600 tabular-nums">
-                                  {period.label} ({period.days} hari masa aktif)
-                                </div>
-                              </div>
-                            </div>
-                            <span
-                              className={cn(
-                                "shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold",
-                                pKey === "annual" || pKey === "weekly"
-                                  ? "bg-[#E2BD45] text-[#0F172A]"
-                                  : "bg-slate-100 text-slate-700"
-                              )}
-                            >
-                              {period.badge}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {step === 2 && (
-                <>
-                  {/* Ringkasan Pilihan */}
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-[#fffbeb] px-4 py-3">
-                    <div>
-                      <div className="text-xs font-semibold text-slate-700">
-                        {currentPlan.name} • {currentPeriod.label} ({currentPeriod.days} hari)
-                      </div>
-                      <div className="text-lg font-extrabold text-[#0F172A] tabular-nums">
-                        {rupiah(totalPrice)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setStep(1)}
-                      className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                    >
-                      Ubah Paket
-                    </button>
-                  </div>
-
-                  {/* Identitas & Plat Kendaraan */}
-                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    {activeResident?.id ? (
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs">
-                        <div>
-                          <div className="font-bold text-slate-900">{activeResident.name}</div>
-                          <div className="text-slate-600">{activeResident.unit}</div>
-                        </div>
-                        <span className="rounded-full bg-[#0F172A] px-2.5 py-1 font-mono text-[11px] font-bold text-white">
-                          {activeResident.card}
+          {/* Scrollable Content */}
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            {step === 1 && (
+              <>
+                {/* Tier Switcher */}
+                <div className="grid grid-cols-3 gap-2">
+                  {(["basic", "premium", "ev"] as PlanKey[]).map((key) => {
+                    const p = PLANS[key];
+                    const active = selectedPlan === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSelectedPlan(key)}
+                        className={cn(
+                          "flex min-h-[46px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors",
+                          active
+                            ? "border-[#E2BD45] bg-[#242015] text-[#F8FAFC]"
+                            : "border-[#222736] bg-[#181C28] text-[#CBD5E1] hover:bg-[#1E2332]"
+                        )}
+                      >
+                        <span className="text-xs font-bold truncate w-full">
+                          {p.name.replace("Resident ", "")}
                         </span>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label htmlFor="sub-name" className="mb-1 block text-xs font-semibold text-slate-700">
-                            Nama Lengkap / Pemesan
-                          </label>
-                          <input
-                            id="sub-name"
-                            type="text"
-                            className="vp-input"
-                            placeholder="Mis. Andi Wijaya"
-                            value={subscriberName}
-                            onChange={(e) => setSubscriberName(e.target.value)}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="sub-unit" className="mb-1 block text-xs font-semibold text-slate-700">
-                            Unit / Fakultas / Instansi
-                          </label>
-                          <input
-                            id="sub-unit"
-                            type="text"
-                            className="vp-input"
-                            placeholder="Mis. Tower B • 0812"
-                            value={unitOrOrg}
-                            onChange={(e) => setUnitOrOrg(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                    )}
+                        <span className="text-[10.5px] font-semibold text-[#E2BD45] tabular-nums">
+                          {rupiah(p.price)}/bln
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-2.5">
+                {/* Feature Bullets */}
+                <ul className="space-y-2 rounded-xl border border-[#222736] bg-[#181C28] p-3.5 text-xs">
+                  {planCfg.features.map((f, idx) => {
+                    const FeatIcon = f.Icon;
+                    return (
+                      <li
+                        key={idx}
+                        className={cn(
+                          "flex items-center gap-2.5",
+                          f.included ? "text-[#E2E8F0]" : "text-[#64748B] line-through"
+                        )}
+                      >
+                        <FeatIcon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            f.included ? "text-[#E2BD45]" : "text-[#475569]"
+                          )}
+                          aria-hidden
+                        />
+                        <span>{f.text}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* 4-Tier Period Radio Options */}
+                <div
+                  role="radiogroup"
+                  aria-label="Pilih periode durasi langganan"
+                  className="space-y-2"
+                >
+                  {(["daily", "weekly", "monthly", "annual"] as PeriodKey[]).map((pKey) => {
+                    const period = SUBSCRIPTION_PERIODS[pKey];
+                    const price = computePlanPeriodPrice(selectedPlan, pKey);
+                    const checked = selectedPeriod === pKey;
+                    return (
+                      <button
+                        key={pKey}
+                        type="button"
+                        role="radio"
+                        aria-checked={checked}
+                        onClick={() => setSelectedPeriod(pKey)}
+                        className={cn(
+                          "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition-colors",
+                          checked
+                            ? "border-[#E2BD45] bg-[#242015]"
+                            : "border-[#222736] bg-[#181C28] hover:bg-[#1E2332]"
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                              checked ? "border-[#E2BD45]" : "border-[#64748B]"
+                            )}
+                          >
+                            {checked && (
+                              <span className="h-2.5 w-2.5 rounded-full bg-[#E2BD45]" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-sm font-bold text-[#F8FAFC] tabular-nums">
+                              {rupiah(price)}{" "}
+                            </span>
+                            <span className="text-xs text-[#9BA8BE]">{period.label}</span>
+                          </div>
+                        </div>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold",
+                            checked || pKey === "annual" || pKey === "weekly"
+                              ? "bg-[#E2BD45] text-[#0F172A]"
+                              : "bg-[#232838] text-[#CBD5E1]"
+                          )}
+                        >
+                          {period.badge}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                {/* Selected Plan Summary */}
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2BD45]/50 bg-[#1B1810] px-4 py-3">
+                  <div>
+                    <div className="text-xs font-medium text-[#CBD5E1]">
+                      {currentPlan.name} · {currentPeriod.label} ({currentPeriod.days} hari)
+                    </div>
+                    <div className="text-lg font-extrabold text-[#E2BD45] tabular-nums">
+                      {rupiah(totalPrice)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="min-h-[38px] rounded-lg border border-[#32394D] bg-[#181C28] px-3 text-xs font-semibold text-[#F8FAFC] hover:bg-[#22283A]"
+                  >
+                    Ubah Paket
+                  </button>
+                </div>
+
+                {/* Identity & Vehicle Plate */}
+                <div className="space-y-3 rounded-xl border border-[#222736] bg-[#181C28] p-3.5">
+                  {activeResident?.id ? (
+                    <div className="flex items-center justify-between gap-2 border-b border-[#252B3B] pb-2 text-xs">
                       <div>
-                        <label htmlFor="sub-plate" className="mb-1 block text-xs font-semibold text-slate-700">
-                          Plat Nomor Kendaraan (Indonesia)
+                        <div className="font-bold text-[#F8FAFC]">{activeResident.name}</div>
+                        <div className="text-[#9BA8BE]">{activeResident.unit}</div>
+                      </div>
+                      <span className="rounded-full bg-[#E2BD45] px-2.5 py-1 font-mono text-[11px] font-bold text-[#0F172A]">
+                        {activeResident.card}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label
+                          htmlFor="sub-name"
+                          className="mb-1 block text-xs font-semibold text-[#CBD5E1]"
+                        >
+                          Nama Lengkap / Pemesan
                         </label>
                         <input
-                          id="sub-plate"
+                          id="sub-name"
                           type="text"
-                          className="vp-input font-mono uppercase"
-                          placeholder="D 1234 ABC"
-                          value={plate}
+                          className="w-full min-h-[42px] rounded-xl border border-[#2D354B] bg-[#0B0D12] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#64748B]"
+                          placeholder="Mis. Andi Wijaya"
+                          value={subscriberName}
+                          onChange={(e) => setSubscriberName(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="sub-unit"
+                          className="mb-1 block text-xs font-semibold text-[#CBD5E1]"
+                        >
+                          Unit / Fakultas / Instansi
+                        </label>
+                        <input
+                          id="sub-unit"
+                          type="text"
+                          className="w-full min-h-[42px] rounded-xl border border-[#2D354B] bg-[#0B0D12] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#64748B]"
+                          placeholder="Mis. Tower B • 0812"
+                          value={unitOrOrg}
+                          onChange={(e) => setUnitOrOrg(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="sub-plate"
+                        className="mb-1 block text-xs font-semibold text-[#CBD5E1]"
+                      >
+                        Plat Nomor Kendaraan
+                      </label>
+                      <input
+                        id="sub-plate"
+                        type="text"
+                        className="w-full min-h-[42px] rounded-xl border border-[#2D354B] bg-[#0B0D12] px-3 py-2 font-mono text-xs font-semibold uppercase text-[#F8FAFC] placeholder:text-[#64748B]"
+                        placeholder="D 1234 ABC"
+                        value={plate}
+                        onChange={(e) => {
+                          setPlate(e.target.value.toUpperCase());
+                          setFormError("");
+                        }}
+                      />
+                      {!plateOk && plate.trim().length > 0 && (
+                        <p className="mt-1 text-[11px] font-medium text-[#FCA5A5]">
+                          Gunakan format plat Indonesia (mis. D 1234 ABC).
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <span className="mb-1 block text-xs font-semibold text-[#CBD5E1]">
+                        Kendaraan
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setVehicleType("car")}
+                          className={cn(
+                            "inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border text-xs font-bold",
+                            vehicleType === "car"
+                              ? "border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]"
+                              : "border-[#2D354B] bg-[#0B0D12] text-[#CBD5E1]"
+                          )}
+                        >
+                          <Car className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Mobil</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setVehicleType("moto")}
+                          className={cn(
+                            "inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border text-xs font-bold",
+                            vehicleType === "moto"
+                              ? "border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]"
+                              : "border-[#2D354B] bg-[#0B0D12] text-[#CBD5E1]"
+                          )}
+                        >
+                          <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Motor</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment Methods (NO Credit Card Fields) */}
+                <div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#9BA8BE]">
+                    Metode Pembayaran [Simulasi]
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: "QRIS", Icon: QrCode },
+                        { id: "E-Money", Icon: CreditCard },
+                        { id: "Tunai", Icon: Banknote },
+                      ] as Array<{
+                        id: PaymentMethodKey;
+                        Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+                      }>
+                    ).map(({ id, Icon }) => {
+                      const active = paymentMethod === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => {
+                            setPaymentMethod(id);
+                            setQrisFailed(false);
+                            setFormError("");
+                          }}
+                          className={cn(
+                            "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors",
+                            active
+                              ? "border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]"
+                              : "border-[#2D354B] bg-[#181C28] text-[#E2E8F0] hover:bg-[#202636]"
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                          <span>{id}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {paymentMethod === "QRIS" && (
+                    <div className="mt-3 rounded-xl border border-[#222736] bg-[#181C28] p-3.5">
+                      {!qrisFailed ? (
+                        <div className="flex flex-col sm:flex-row items-center gap-4">
+                          <div className="rounded-xl bg-white p-1.5 shrink-0">
+                            <QrMatrixSvg
+                              value={`VELORA-SUB:${selectedPlan}:${selectedPeriod}:${plate}:${totalPrice}`}
+                              size={96}
+                            />
+                          </div>
+                          <div className="flex-1 text-center sm:text-left space-y-1.5">
+                            <div className="text-xs font-bold text-[#F8FAFC]">
+                              Scan QRIS Lokal (0 KB Eksternal)
+                            </div>
+                            <div className="text-xs text-[#9BA8BE] tabular-nums">
+                              Tagihan: <b className="text-[#E2BD45]">{rupiah(totalPrice)}</b>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setQrisFailed(true)}
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#F87171]/40 bg-[#2C1519] px-2.5 py-1 text-[11px] font-semibold text-[#FCA5A5] hover:bg-[#3A1B20]"
+                            >
+                              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Simulasi QRIS Gagal</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5 text-xs">
+                          <div className="flex items-start gap-2 rounded-lg border border-[#F87171]/40 bg-[#2C1519] p-2.5 text-[#FECACA]">
+                            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div>
+                              <b>Simulasi QRIS Timeout / Gagal.</b> Ulangi pemindaian atau alihkan ke pembayaran Tunai.
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setQrisFailed(false)}
+                              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#32394D] bg-[#0B0D12] px-3 text-xs font-bold text-[#F8FAFC]"
+                            >
+                              <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>Ulangi QRIS</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQrisFailed(false);
+                                setPaymentMethod("Tunai");
+                              }}
+                              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E2BD45] px-3 text-xs font-bold text-[#0F172A]"
+                            >
+                              <Banknote className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>Pindah ke Tunai</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {paymentMethod === "E-Money" && (
+                    <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#222736] bg-[#181C28] p-3.5 text-xs text-[#CBD5E1]">
+                      <Wallet className="h-5 w-5 shrink-0 text-[#E2BD45]" aria-hidden="true" />
+                      <span>
+                        Tempelkan <b>Flazz / TapCash / Brizzi / E-Money</b> ke terminal untuk debit{" "}
+                        <b className="tabular-nums text-[#E2BD45]">{rupiah(totalPrice)}</b> [Simulasi].
+                      </span>
+                    </div>
+                  )}
+
+                  {paymentMethod === "Tunai" && (
+                    <div className="mt-3 space-y-2.5 rounded-xl border border-[#222736] bg-[#181C28] p-3.5">
+                      <div>
+                        <label
+                          htmlFor="sub-cash"
+                          className="mb-1 block text-xs font-semibold text-[#CBD5E1]"
+                        >
+                          Uang Tunai Diterima (Rp)
+                        </label>
+                        <input
+                          id="sub-cash"
+                          type="text"
+                          inputMode="numeric"
+                          className="w-full min-h-[42px] rounded-xl border border-[#2D354B] bg-[#0B0D12] px-3 py-2 font-mono text-xs font-bold text-[#F8FAFC] tabular-nums"
+                          placeholder={String(totalPrice)}
+                          value={cashInput}
                           onChange={(e) => {
-                            setPlate(e.target.value.toUpperCase());
+                            setCashInput(e.target.value.replace(/[^0-9]/g, ""));
                             setFormError("");
                           }}
                         />
-                        {!plateOk && plate.trim().length > 0 && (
-                          <p className="mt-1 text-[11px] font-medium text-red-700">
-                            Gunakan format plat Indonesia (mis. D 1234 ABC).
-                          </p>
-                        )}
                       </div>
-                      <div>
-                        <span className="mb-1 block text-xs font-semibold text-slate-700">
-                          Jenis Kendaraan
-                        </span>
-                        <div className="grid grid-cols-2 gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {quickCashOptions.map((nom) => (
                           <button
+                            key={nom}
                             type="button"
-                            onClick={() => setVehicleType("car")}
-                            className={cn(
-                              "inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border text-xs font-bold",
-                              vehicleType === "car"
-                                ? "border-[#0F172A] bg-[#0F172A] text-white"
-                                : "border-slate-300 bg-white text-slate-700"
-                            )}
+                            onClick={() => setCashInput(String(nom))}
+                            className="min-h-[36px] rounded-lg border border-[#32394D] bg-[#0B0D12] px-2.5 text-xs font-semibold text-[#F8FAFC] hover:bg-[#1F2536] tabular-nums"
                           >
-                            <Car className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Mobil</span>
+                            {nom === totalPrice ? `Pas (${rupiah(nom)})` : rupiah(nom)}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setVehicleType("moto")}
-                            className={cn(
-                              "inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border text-xs font-bold",
-                              vehicleType === "moto"
-                                ? "border-[#0F172A] bg-[#0F172A] text-white"
-                                : "border-slate-300 bg-white text-slate-700"
-                            )}
-                          >
-                            <Bike className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Motor</span>
-                          </button>
-                        </div>
+                        ))}
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Metode Pembayaran Simulasi (Tanpa Kartu Kredit) */}
-                  <div>
-                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
-                      Metode Pembayaran [Simulasi]
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          { id: "QRIS", Icon: QrCode },
-                          { id: "E-Money", Icon: CreditCard },
-                          { id: "Tunai", Icon: Banknote },
-                        ] as Array<{ id: PaymentMethodKey; Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }>
-                      ).map(({ id, Icon }) => {
-                        const active = paymentMethod === id;
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => {
-                              setPaymentMethod(id);
-                              setQrisFailed(false);
-                              setFormError("");
-                            }}
-                            className={cn(
-                              "inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors",
-                              active
-                                ? "border-[#0F172A] bg-[#0F172A] text-white"
-                                : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-                            )}
-                          >
-                            <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                            <span>{id}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {paymentMethod === "QRIS" && (
-                      <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                        {!qrisFailed ? (
-                          <div className="flex flex-col sm:flex-row items-center gap-4">
-                            <QrMatrixSvg
-                              value={`VELORA-SUB:${selectedPlan}:${selectedPeriod}:${plate}:${totalPrice}`}
-                              size={104}
-                            />
-                            <div className="flex-1 text-center sm:text-left space-y-1.5">
-                              <div className="text-xs font-bold text-slate-900">
-                                Scan QRIS Nasional (Lokal — 0 KB External Call)
-                              </div>
-                              <div className="text-xs text-slate-600 tabular-nums">
-                                Nominal tagihan: <b className="text-slate-950">{rupiah(totalPrice)}</b>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setQrisFailed(true)}
-                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100"
-                              >
-                                <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                <span>Simulasi QRIS Gagal</span>
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-2.5 text-xs">
-                            <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-2.5 text-red-900">
-                              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                              <div>
-                                <b>Simulasi Pembayaran QRIS Timeout / Gagal.</b> Silakan ulangi pemindaian QRIS atau alihkan pembayaran ke Kasir Tunai.
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setQrisFailed(false)}
-                                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 hover:bg-slate-50"
-                              >
-                                <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                <span>Ulangi QRIS</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setQrisFailed(false);
-                                  setPaymentMethod("Tunai");
-                                }}
-                                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E2BD45] px-3 text-xs font-bold text-[#0F172A]"
-                              >
-                                <Banknote className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                <span>Pindah ke Tunai</span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {paymentMethod === "E-Money" && (
-                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-                        <Wallet className="h-5 w-5 shrink-0 text-[#8a6d0b]" aria-hidden="true" />
-                        <span>
-                          Tempelkan kartu <b>Flazz / TapCash / Brizzi / Mandiri E-Money</b> pada reader terminal untuk mendebit <b className="tabular-nums text-slate-950">{rupiah(totalPrice)}</b> [Simulasi].
+                      <div className="flex items-center justify-between border-t border-[#262C3D] pt-2 text-xs">
+                        <span className="font-semibold text-[#9BA8BE]">Kembalian:</span>
+                        <span
+                          className={cn(
+                            "text-sm font-bold tabular-nums",
+                            cashChange >= 0 ? "text-[#34D399]" : "text-[#F87171]"
+                          )}
+                        >
+                          {cashChange >= 0
+                            ? rupiah(cashChange)
+                            : `Kurang ${rupiah(Math.abs(cashChange))}`}
                         </span>
                       </div>
-                    )}
-
-                    {paymentMethod === "Tunai" && (
-                      <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                        <div>
-                          <label htmlFor="sub-cash" className="mb-1 block text-xs font-semibold text-slate-700">
-                            Uang Tunai Diterima (Rp)
-                          </label>
-                          <input
-                            id="sub-cash"
-                            type="text"
-                            inputMode="numeric"
-                            className="vp-input vp-num"
-                            placeholder={String(totalPrice)}
-                            value={cashInput}
-                            onChange={(e) => {
-                              setCashInput(e.target.value.replace(/[^0-9]/g, ""));
-                              setFormError("");
-                            }}
-                          />
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {quickCashOptions.map((nom) => (
-                            <button
-                              key={nom}
-                              type="button"
-                              onClick={() => setCashInput(String(nom))}
-                              className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 tabular-nums"
-                            >
-                              {nom === totalPrice ? `Pas (${rupiah(nom)})` : rupiah(nom)}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs">
-                          <span className="font-semibold text-slate-700">Kembalian:</span>
-                          <span
-                            className={cn(
-                              "text-sm font-bold tabular-nums",
-                              cashChange >= 0 ? "text-emerald-800" : "text-red-700"
-                            )}
-                          >
-                            {cashChange >= 0
-                              ? rupiah(cashChange)
-                              : `Kurang ${rupiah(Math.abs(cashChange))}`}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {formError && (
-                    <div
-                      role="alert"
-                      className="flex items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900"
-                    >
-                      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{formError}</span>
                     </div>
                   )}
-                </>
-              )}
+                </div>
 
-              {step === 3 && (
-                <div className="space-y-4">
-                  <div className="flex items-start gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
-                    <div>
-                      <b>Langganan Aktif!</b> Kartu akses{" "}
-                      <span className="font-mono font-bold">
-                        {purchaseResult?.resident?.card || activeResident?.card || "VP-MEMBER"}
-                      </span>{" "}
-                      berlaku hingga{" "}
-                      <b className="tabular-nums">
-                        {purchaseResult?.validUntil
-                          ? new Date(purchaseResult.validUntil).toLocaleDateString("id-ID", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })
-                          : "-"}
-                      </b>
-                      .
-                    </div>
+                {formError && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 rounded-xl border border-[#F87171]/40 bg-[#2C1519] px-3 py-2 text-xs font-semibold text-[#FECACA]"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{formError}</span>
                   </div>
+                )}
+              </>
+            )}
 
-                  <div className="flex justify-center">
-                    <AnimatedTicket
-                      mode="receipt"
-                      ticketId={purchaseResult?.receipt?.invoiceNo || "INV-VLR-SUB"}
-                      plate={purchaseResult?.receipt?.plate || plate}
-                      slotId={
-                        purchaseResult?.receipt?.slotId ||
-                        purchaseResult?.resident?.assignedSlot ||
-                        "Pool"
-                      }
-                      durationText={
-                        purchaseResult?.receipt?.durationText ||
-                        `${currentPlan.name} (${currentPeriod.label})`
-                      }
-                      paymentMethod={purchaseResult?.receipt?.method || paymentMethod}
-                      amount={purchaseResult?.receipt?.amount ?? totalPrice}
-                      date={new Date(purchaseResult?.receipt?.at || now || 0)}
-                      status="PAID"
-                      barcodeValue={`${purchaseResult?.receipt?.invoiceNo || "SUB"}-${plate}`}
-                      qrSlot={
-                        <QrMatrixSvg
-                          value={`${purchaseResult?.receipt?.invoiceNo || "SUB"}:${plate}:${totalPrice}`}
-                          size={78}
-                        />
-                      }
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 hover:bg-slate-50"
-                    >
-                      <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Cetak / PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={shareReceiptWa}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] px-3 text-xs font-bold text-white hover:bg-[#065f46]"
-                    >
-                      <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Kirim ke WA</span>
-                    </button>
+            {step === 3 && (
+              <div className="space-y-4">
+                <div className="flex items-start gap-2.5 rounded-xl border border-[#34D399]/40 bg-[#0D261F] p-3 text-xs text-[#D1FAE5]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#34D399]" aria-hidden="true" />
+                  <div>
+                    <b>Langganan Aktif!</b> Kartu akses{" "}
+                    <span className="font-mono font-bold text-[#E2BD45]">
+                      {purchaseResult?.resident?.card || activeResident?.card || "VP-MEMBER"}
+                    </span>{" "}
+                    berlaku hingga{" "}
+                    <b className="tabular-nums">
+                      {purchaseResult?.validUntil
+                        ? new Date(purchaseResult.validUntil).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "-"}
+                    </b>
+                    .
                   </div>
                 </div>
-              )}
-            </div>
 
-            {/* Footer Action Bar */}
-            <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5">
-              {step === 1 && (
-                <>
-                  <div className="text-xs text-slate-600 tabular-nums">
-                    Total: <b className="text-sm text-slate-950">{rupiah(totalPrice)}</b>
-                  </div>
+                <div className="flex justify-center">
+                  <AnimatedTicket
+                    mode="receipt"
+                    ticketId={purchaseResult?.receipt?.invoiceNo || "INV-VLR-SUB"}
+                    plate={purchaseResult?.receipt?.plate || plate}
+                    slotId={
+                      purchaseResult?.receipt?.slotId ||
+                      purchaseResult?.resident?.assignedSlot ||
+                      "Pool"
+                    }
+                    durationText={
+                      purchaseResult?.receipt?.durationText ||
+                      `${currentPlan.name} (${currentPeriod.label})`
+                    }
+                    paymentMethod={purchaseResult?.receipt?.method || paymentMethod}
+                    amount={purchaseResult?.receipt?.amount ?? totalPrice}
+                    date={new Date(purchaseResult?.receipt?.at || now || 0)}
+                    status="PAID"
+                    barcodeValue={`${purchaseResult?.receipt?.invoiceNo || "SUB"}-${plate}`}
+                    qrSlot={
+                      <QrMatrixSvg
+                        value={`${purchaseResult?.receipt?.invoiceNo || "SUB"}:${plate}:${totalPrice}`}
+                        size={78}
+                      />
+                    }
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setStep(2)}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-5 text-sm font-bold text-[#0F172A] hover:bg-[#d4ac2b]"
+                    onClick={() => window.print()}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#32394D] bg-[#181C28] px-3 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
                   >
-                    <span>Lanjut ke Pembayaran</span>
-                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Cetak / PDF</span>
                   </button>
-                </>
-              )}
+                  <button
+                    type="button"
+                    onClick={shareReceiptWa}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] px-3 text-xs font-bold text-white hover:bg-[#065f46]"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Kirim ke WA</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
-              {step === 2 && (
-                <>
+          {/* Dark Footer Action Bar */}
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#222736] bg-[#0E1118] px-5 py-3.5">
+            {step === 1 && (
+              <>
+                <div className="text-xs text-[#9BA8BE] tabular-nums">
+                  Total: <b className="text-sm text-[#E2BD45]">{rupiah(totalPrice)}</b>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-5 text-sm font-bold text-[#0F172A] hover:bg-[#edd172]"
+                >
+                  <span>Lanjut ke Pembayaran</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep(1);
+                    setFormError("");
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#32394D] bg-[#181C28] px-4 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
+                >
+                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Paket</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={qrisFailed || !isCashSufficient || !plateOk || !nameOk}
+                  onClick={handleConfirmPayment}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-4 text-sm font-bold text-[#0F172A] hover:bg-[#edd172] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    Bayar {rupiah(totalPrice)} &amp; Aktifkan
+                  </span>
+                </button>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-[#32394D] bg-[#181C28] px-4 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
+                >
+                  Tutup
+                </button>
+                {onGoToPortal && (
                   <button
                     type="button"
                     onClick={() => {
-                      setStep(1);
-                      setFormError("");
+                      onClose();
+                      onGoToPortal();
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E2BD45] px-4 text-xs font-bold text-[#0F172A] hover:bg-[#edd172]"
                   >
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Kembali</span>
+                    <span>Buka Portal Penghuni</span>
+                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    disabled={qrisFailed || !isCashSufficient || !plateOk || !nameOk}
-                    onClick={handleConfirmPayment}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-bold text-white hover:bg-[#065f46] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="tabular-nums">
-                      Bayar {rupiah(totalPrice)} &amp; Aktifkan
-                    </span>
-                  </button>
-                </>
-              )}
-
-              {step === 3 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-900 hover:bg-slate-100"
-                  >
-                    Tutup
-                  </button>
-                  {onGoToPortal && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onGoToPortal();
-                      }}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 text-xs font-bold text-white hover:bg-slate-800"
-                    >
-                      <span>Buka Portal Penghuni</span>
-                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -924,9 +1142,10 @@ export const SubscriptionCheckoutModal: React.FC<SubscriptionCheckoutModalProps>
     open,
     initialPlanKey = "premium",
     initialPeriodKey = "monthly",
+    initialStep = 1,
     activeResident = null,
   } = props;
-  const dialogKey = `${initialPlanKey}-${initialPeriodKey}-${activeResident?.id || "guest"}`;
+  const dialogKey = `${initialPlanKey}-${initialPeriodKey}-${initialStep}-${activeResident?.id || "guest"}`;
 
   return (
     <AnimatePresence>

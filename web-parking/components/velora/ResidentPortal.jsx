@@ -873,16 +873,25 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               }}
             />
 
-            {/* Paket Langganan & Tier Upgrade Simulator (4-Durasi & Checkout Interaktif) */}
-            <div className="vp-card">
-              <div className="vp-card-head" style={{ marginBottom: 10 }}>
+            {/* Paket Langganan & Tier Upgrade Simulator (Dark Obsidian Theme matching SubscriptionScreen) */}
+            <div className="rounded-[24px] border border-[#242938] bg-[#0B0D12] p-4 sm:p-5 text-[#F8FAFC] shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                 <div>
-                  <h3 className="vp-card-title">Paket Langganan Penghuni</h3>
-                  <p className="vp-card-sub">
-                    [Simulasi] Pilih durasi &amp; lakukan checkout pembayaran kartu {activeResident?.card}
+                  <h3 className="text-base font-bold text-[#F8FAFC]">
+                    Paket Langganan Penghuni
+                  </h3>
+                  <p className="text-xs text-[#9BA8BE]">
+                    [Simulasi] Pilih durasi &amp; lakukan checkout kartu{' '}
+                    <span className="font-mono text-[#E2BD45]">{activeResident?.card}</span>
                   </p>
                 </div>
-                <span className={`vp-chip ${isResidentSubActive ? 'free' : 'danger'}`}>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                    isResidentSubActive
+                      ? 'border-emerald-500/40 bg-emerald-950 text-emerald-200'
+                      : 'border-red-500/40 bg-red-950 text-red-200'
+                  }`}
+                >
                   {isResidentSubActive ? (
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   ) : (
@@ -896,7 +905,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
               <div
                 role="radiogroup"
                 aria-label="Pilih durasi langganan penghuni"
-                className="flex flex-wrap items-center gap-1.5 mb-3"
+                className="flex flex-wrap items-center gap-1.5 mb-3.5"
               >
                 {(['daily', 'weekly', 'monthly', 'annual']).map((periodKey) => {
                   const pMeta = SUBSCRIPTION_PERIODS[periodKey];
@@ -910,8 +919,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       onClick={() => setSelectedPeriod(periodKey)}
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         isPeriodActive
-                          ? 'border-[#0F172A] bg-[#0F172A] text-white'
-                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                          ? 'border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]'
+                          : 'border-[#2A3144] bg-[#151924] text-[#E2E8F0] hover:bg-[#1C2230]'
                       }`}
                     >
                       <span>{pMeta.label}</span>
@@ -919,8 +928,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                             isPeriodActive
-                              ? 'bg-[#E2BD45] text-[#0F172A]'
-                              : 'bg-amber-100 text-amber-900'
+                              ? 'bg-[#0F172A] text-[#E2BD45]'
+                              : 'bg-[#252B3B] text-[#E2BD45]'
                           }`}
                         >
                           {pMeta.badge}
@@ -944,41 +953,47 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       key={planKey}
                       className={`flex flex-col rounded-2xl border p-3.5 transition-colors ${
                         isCurrent
-                          ? 'border-[#C9A227] bg-[#fffbeb]'
-                          : 'border-slate-200 bg-slate-50/70'
+                          ? 'border-[#E2BD45] bg-[#1C1912]'
+                          : 'border-[#262C3D] bg-[#151924]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 mb-2.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[#E2BD45]">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B0D12] border border-[#2C3347] text-[#E2BD45]">
                             <PlanIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           </span>
                           <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900 truncate">
+                            <div className="text-xs font-bold text-[#F8FAFC] truncate">
                               {planObj.name}
                             </div>
-                            <div className="text-[11px] font-bold text-amber-800 vp-num">
+                            <div className="text-[11px] font-bold text-[#E2BD45] vp-num">
                               {rupiahShort(periodPrice)}
-                              <span className="font-medium text-slate-600">
+                              <span className="font-medium text-[#9BA8BE]">
                                 {periodMeta.unitLabel.replace(' / ', '/')}
                               </span>
                             </div>
                           </div>
                         </div>
-                        <span className={`vp-chip shrink-0 ${isCurrent ? 'occupied' : ''}`} style={{ fontSize: 10 }}>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isCurrent
+                              ? 'bg-[#E2BD45] text-[#0F172A]'
+                              : 'border border-[#2D354B] bg-[#0B0D12] text-[#CBD5E1]'
+                          }`}
+                        >
                           {isCurrent ? 'Aktif' : meta.badge}
                         </span>
                       </div>
 
-                      <ul className="flex flex-col gap-1.5 text-[11.5px] text-slate-700 mb-3 flex-1">
+                      <ul className="flex flex-col gap-1.5 text-[11.5px] mb-3 flex-1">
                         {meta.features.map((feat, idx) => (
                           <li key={idx} className="flex items-start gap-1.5">
                             {feat.included ? (
-                              <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                              <Check className="h-3.5 w-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
                             ) : (
-                              <X className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                              <X className="h-3.5 w-3.5 text-[#64748B] shrink-0 mt-0.5" aria-hidden="true" />
                             )}
-                            <span className={feat.included ? 'text-slate-800' : 'text-slate-400 line-through'}>
+                            <span className={feat.included ? 'text-[#E2E8F0]' : 'text-[#64748B] line-through'}>
                               {feat.label}
                             </span>
                           </li>
@@ -987,7 +1002,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
 
                       <button
                         type="button"
-                        className={`vp-btn sm block min-h-[44px] mt-auto ${isCurrent ? 'dark' : 'gold'}`}
+                        className="mt-auto flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#E2BD45] px-3 py-2 text-xs font-bold text-[#0F172A] transition-colors hover:bg-[#edd172]"
                         onClick={() => {
                           setSubModalPlan(planKey);
                           setSubModalOpen(true);
@@ -1447,6 +1462,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         onClose={() => setSubModalOpen(false)}
         initialPlanKey={subModalPlan}
         initialPeriodKey={selectedPeriod}
+        initialStep={1}
         activeResident={activeResident}
         now={currentNow}
         onCompletePurchase={(payload) => {

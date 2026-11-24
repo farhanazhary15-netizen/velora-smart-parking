@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   motion,
   useMotionValue,
@@ -165,11 +166,14 @@ export const VeloraResidenceCard = React.forwardRef<
               : "border-slate-200/80 bg-slate-900"
           )}
         >
-          {/* Architectural building photo */}
-          <img
+          {/* Architectural building photo (optimized Next.js Image) */}
+          <Image
             src={imageUrl}
             alt={resolvedAlt}
-            className="absolute inset-0 h-full w-full object-cover"
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-cover"
           />
 
           {!cleanPhoto ? (
