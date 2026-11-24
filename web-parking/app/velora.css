@@ -1289,8 +1289,7 @@ html {
 .vp-modal-bg {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.56);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 23, 42, 0.68);
   display: grid;
   place-items: center;
   z-index: 999;
@@ -1819,7 +1818,7 @@ html {
   color: var(--vp-ink-2);
 }
 .vp-price li::before {
-  content: '✓';
+  content: '•';
   color: var(--vp-emerald);
   font-weight: 700;
   margin-right: 8px;

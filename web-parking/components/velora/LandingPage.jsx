@@ -247,7 +247,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
                 className="vp-btn gold block"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  onSwitchView && onSwitchView('resident');
+                  if (onSwitchView) onSwitchView('resident');
                 }}
               >
                 Portal Penghuni
@@ -257,7 +257,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
                 className="vp-btn dark block"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  onSwitchView && onSwitchView('admin');
+                  if (onSwitchView) onSwitchView('admin');
                 }}
               >
                 Admin Control
