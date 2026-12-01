@@ -191,7 +191,8 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
   return (
     <article
       className={cn(
-        "relative flex h-full w-full flex-col justify-end overflow-hidden rounded-[26px] border bg-[#0B0D12] text-[#F8FAFC] shadow-xl",
+        "relative flex h-full w-full flex-col justify-end overflow-hidden rounded-[26px] border bg-[#0B0D12] text-[#F8FAFC] shadow-xl transition-transform duration-200",
+        !shouldReduceMotion && "hover:-translate-y-1",
         isHighlighted ? "border-[#E2BD45]" : "border-[#242938]",
         className
       )}
@@ -291,10 +292,17 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
                 aria-checked={checked}
                 onClick={() => onSelectPeriod(periodKey)}
                 className={cn(
-                  "flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition-colors",
+                  "flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition-all duration-150",
+                  !shouldReduceMotion && "active:translate-y-0.5 active:scale-[0.98]",
                   checked
-                    ? "border-[#E2BD45] bg-[#242015]"
-                    : "border-[#222736] bg-[#181C28] hover:border-[#333B52] hover:bg-[#1E2332]"
+                    ? cn(
+                        "border-[#E2BD45] bg-[#242015] shadow-[0_4px_0_#9a7406,0_10px_20px_-6px_rgba(226,189,69,0.45)]",
+                        !shouldReduceMotion && "-translate-y-0.5 scale-[1.015]"
+                      )
+                    : cn(
+                        "border-[#222736] bg-[#181C28] shadow-[0_2px_0_#090b10] hover:border-[#333B52] hover:bg-[#1E2332]",
+                        !shouldReduceMotion && "hover:-translate-y-0.5"
+                      )
                 )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -341,11 +349,11 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
           })}
         </div>
 
-        {/* Full-Width CTA */}
+        {/* Full-Width CTA (Raised / Timbul Tactile Feedback) */}
         <button
           type="button"
           onClick={() => onSubscribe(planKey, selectedPeriod)}
-          className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-4 py-2.5 text-sm font-bold text-[#0F172A] transition-colors hover:bg-[#edd172]"
+          className="vp-pop-gold mt-5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-4 py-2.5 text-sm font-bold text-[#0F172A] hover:bg-[#edd172]"
         >
           <span>{isCurrentPlan ? "Perpanjang Paket" : "Berlangganan Sekarang"}</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -579,10 +587,17 @@ function SubscriptionCheckoutDialog({
                         type="button"
                         onClick={() => setSelectedPlan(key)}
                         className={cn(
-                          "flex min-h-[46px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors",
+                          "flex min-h-[46px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-all duration-150",
+                          !shouldReduceMotion && "active:translate-y-0.5 active:scale-[0.97]",
                           active
-                            ? "border-[#E2BD45] bg-[#242015] text-[#F8FAFC]"
-                            : "border-[#222736] bg-[#181C28] text-[#CBD5E1] hover:bg-[#1E2332]"
+                            ? cn(
+                                "border-[#E2BD45] bg-[#242015] text-[#F8FAFC] shadow-[0_3px_0_#9a7406,0_8px_16px_-4px_rgba(226,189,69,0.4)]",
+                                !shouldReduceMotion && "-translate-y-0.5"
+                              )
+                            : cn(
+                                "border-[#222736] bg-[#181C28] text-[#CBD5E1] shadow-[0_2px_0_#090b10] hover:bg-[#1E2332]",
+                                !shouldReduceMotion && "hover:-translate-y-0.5"
+                              )
                         )}
                       >
                         <span className="text-xs font-bold truncate w-full">
@@ -639,10 +654,17 @@ function SubscriptionCheckoutDialog({
                         aria-checked={checked}
                         onClick={() => setSelectedPeriod(pKey)}
                         className={cn(
-                          "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition-colors",
+                          "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition-all duration-150",
+                          !shouldReduceMotion && "active:translate-y-0.5 active:scale-[0.98]",
                           checked
-                            ? "border-[#E2BD45] bg-[#242015]"
-                            : "border-[#222736] bg-[#181C28] hover:bg-[#1E2332]"
+                            ? cn(
+                                "border-[#E2BD45] bg-[#242015] shadow-[0_4px_0_#9a7406,0_10px_20px_-6px_rgba(226,189,69,0.45)]",
+                                !shouldReduceMotion && "-translate-y-0.5 scale-[1.015]"
+                              )
+                            : cn(
+                                "border-[#222736] bg-[#181C28] shadow-[0_2px_0_#090b10] hover:bg-[#1E2332]",
+                                !shouldReduceMotion && "hover:-translate-y-0.5"
+                              )
                         )}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -839,10 +861,10 @@ function SubscriptionCheckoutDialog({
                             setFormError("");
                           }}
                           className={cn(
-                            "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors",
+                            "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-all",
                             active
-                              ? "border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]"
-                              : "border-[#2D354B] bg-[#181C28] text-[#E2E8F0] hover:bg-[#202636]"
+                              ? "vp-pop-gold border-[#B69022] bg-[#E2BD45] text-[#0F172A]"
+                              : "vp-pop-dark border-[#2D354B] bg-[#181C28] text-[#E2E8F0] hover:bg-[#202636]"
                           )}
                         >
                           <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -1069,7 +1091,7 @@ function SubscriptionCheckoutDialog({
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-5 text-sm font-bold text-[#0F172A] hover:bg-[#edd172]"
+                  className="vp-pop-gold inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-5 text-sm font-bold text-[#0F172A] hover:bg-[#edd172]"
                 >
                   <span>Lanjut ke Pembayaran</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1085,7 +1107,7 @@ function SubscriptionCheckoutDialog({
                     setStep(1);
                     setFormError("");
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#32394D] bg-[#181C28] px-4 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
+                  className="vp-pop-dark inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#32394D] bg-[#181C28] px-4 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
                 >
                   <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Paket</span>
@@ -1094,7 +1116,7 @@ function SubscriptionCheckoutDialog({
                   type="button"
                   disabled={qrisFailed || !isCashSufficient || !plateOk || !nameOk}
                   onClick={handleConfirmPayment}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-4 text-sm font-bold text-[#0F172A] hover:bg-[#edd172] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="vp-pop-gold inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#E2BD45] px-4 text-sm font-bold text-[#0F172A] hover:bg-[#edd172] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:transform-none"
                 >
                   <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="tabular-nums">
@@ -1109,7 +1131,7 @@ function SubscriptionCheckoutDialog({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-[#32394D] bg-[#181C28] px-4 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
+                  className="vp-pop-dark inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-[#32394D] bg-[#181C28] px-4 text-xs font-bold text-[#F8FAFC] hover:bg-[#22283A]"
                 >
                   Tutup
                 </button>
@@ -1120,7 +1142,7 @@ function SubscriptionCheckoutDialog({
                       onClose();
                       onGoToPortal();
                     }}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E2BD45] px-4 text-xs font-bold text-[#0F172A] hover:bg-[#edd172]"
+                    className="vp-pop-gold inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E2BD45] px-4 text-xs font-bold text-[#0F172A] hover:bg-[#edd172]"
                   >
                     <span>Buka Portal Penghuni</span>
                     <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

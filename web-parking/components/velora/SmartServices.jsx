@@ -325,7 +325,7 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
   const currentNow = now || state?.lastTickAt || fallbackNow;
   const [form, setForm] = useState({
     guestName: 'Bpk. Hendrawan (Tamu Keluarga)',
-    guestPhone: '081234567890',
+    guestPhone: '',
     plate: 'B 9281 GST',
     slotId: 'B10',
     hours: 24,
@@ -574,7 +574,11 @@ export function GuestQrPassModal({ open, onClose, state, activeResident, now, on
                 onClick={() => openWhatsApp(activePass)}
               >
                 <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Kirim Undangan QR ke WhatsApp ({activePass.guestPhone})</span>
+                <span>
+                  {activePass.guestPhone
+                    ? `Kirim Undangan QR ke WhatsApp (${activePass.guestPhone})`
+                    : 'Bagikan Undangan QR ke WhatsApp'}
+                </span>
               </button>
               {activePass.status === 'ACTIVE' && (
                 <button

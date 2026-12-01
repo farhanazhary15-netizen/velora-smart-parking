@@ -361,7 +361,7 @@ export function setGateMaintenance(state, gateKey, maintenance, reason = '', now
       at: now,
       confidence: 100,
     });
-    pushEvent(s, 'danger', `🚧 ${gateName} masuk mode MAINTENANCE (${cleanReason}) — akses & manual override dikunci`, now);
+    pushEvent(s, 'danger', `[MAINTENANCE] ${gateName} masuk mode MAINTENANCE (${cleanReason}) — akses & manual override dikunci`, now);
     pushNotification(
       s,
       'warn',
@@ -372,7 +372,7 @@ export function setGateMaintenance(state, gateKey, maintenance, reason = '', now
     return { state: s, result: { ok: true, message: `${gateName} dikunci dalam mode MAINTENANCE.` } };
   }
 
-  pushEvent(s, 'success', `✅ ${gateName} selesai MAINTENANCE — beroperasi normal kembali`, now);
+  pushEvent(s, 'success', `[NORMAL] ${gateName} selesai MAINTENANCE — beroperasi normal kembali`, now);
   pushNotification(
     s,
     'success',
@@ -405,7 +405,7 @@ export function toggleGateManual(state, gateKey, open, reason = '', now = Date.n
       at: now,
       confidence: 100,
     });
-    pushEvent(s, 'danger', `🚧 ${gateName}: Perintah buka manual ditolak — gate sedang dalam mode MAINTENANCE`, now);
+    pushEvent(s, 'danger', `[MAINTENANCE] ${gateName}: Perintah buka manual ditolak — gate sedang dalam mode MAINTENANCE`, now);
     return {
       state: s,
       result: {
@@ -428,7 +428,7 @@ export function toggleGateManual(state, gateKey, open, reason = '', now = Date.n
       at: now,
       confidence: 100,
     });
-    pushEvent(s, 'warn', `🔓 Override Manual ${gateName}: Palang DIBUKA operator${cleanReason ? ` (${cleanReason})` : ''}`, now);
+    pushEvent(s, 'warn', `[OPEN] Override Manual ${gateName}: Palang DIBUKA operator${cleanReason ? ` (${cleanReason})` : ''}`, now);
     return { state: s, result: { ok: true, message: `${gateName} dibuka secara manual.` } };
   }
 
@@ -436,7 +436,7 @@ export function toggleGateManual(state, gateKey, open, reason = '', now = Date.n
   gate[atKey] = now;
   gate[holdKey] = false;
   if (key === 'b') gate.bOpenAt = null;
-  pushEvent(s, 'info', `🔒 Override Manual ${gateName}: Palang DITUTUP operator${cleanReason ? ` (${cleanReason})` : ''}`, now);
+  pushEvent(s, 'info', `[CLOSED] Override Manual ${gateName}: Palang DITUTUP operator${cleanReason ? ` (${cleanReason})` : ''}`, now);
   return { state: s, result: { ok: true, message: `${gateName} ditutup.` } };
 }
 
@@ -463,7 +463,7 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
       at: now,
       confidence: 99.4,
     });
-    pushEvent(s, 'danger', `🚧 GATE A MAINTENANCE: Percobaan masuk ${previewPlate} ditolak — Gate A ditutup sementara`, now);
+    pushEvent(s, 'danger', `[MAINTENANCE] GATE A MAINTENANCE: Percobaan masuk ${previewPlate} ditolak — Gate A ditutup sementara`, now);
     return {
       state: s,
       result: {
@@ -498,7 +498,7 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
       pushEvent(
         s,
         'danger',
-        `🚨 KARTU DIBLOKIR: Percobaan tap kartu hilang ${resident.card} (${resident.name}) ditolak di Gate A!`,
+        `[TERBLOKIR] KARTU DIBLOKIR: Percobaan tap kartu hilang ${resident.card} (${resident.name}) ditolak di Gate A!`,
         now
       );
       pushNotification(
@@ -513,7 +513,7 @@ export function tapIn(state, identifier, now = Date.now(), opts = {}) {
         result: {
           ok: false,
           reasonCode: 'BLOCKED',
-          message: `🚨 AKSES DITOLAK: Kartu ${resident.card} (${resident.name}) berstatus DIBLOKIR (Laporan Kartu Hilang)!`,
+          message: `[DITOLAK] AKSES DITOLAK: Kartu ${resident.card} (${resident.name}) berstatus DIBLOKIR (Laporan Kartu Hilang)!`,
         },
       };
     }
@@ -727,7 +727,7 @@ export function payAndExit(state, sessionId, method = 'QRIS', now = Date.now()) 
       at: now,
       confidence: 99.4,
     });
-    pushEvent(s, 'danger', `🚧 GATE B MAINTENANCE: Keluar ${session.plate} dari ${session.slotId} ditolak — Gate B ditutup sementara`, now);
+    pushEvent(s, 'danger', `[MAINTENANCE] GATE B MAINTENANCE: Keluar ${session.plate} dari ${session.slotId} ditolak — Gate B ditutup sementara`, now);
     return {
       state: s,
       result: {
@@ -827,7 +827,7 @@ export function changeResidentPlan(state, residentId, nextPlan, now = Date.now()
   s.transactions.unshift(trx);
   if (s.transactions.length > 400) s.transactions.length = 400;
 
-  pushEvent(s, 'success', `💳 ${actionLabel} — ${r.name} (${r.card}) • ${rupiahShort(planObj.price)}`, now);
+  pushEvent(s, 'success', `[LANGGANAN] ${actionLabel} — ${r.name} (${r.card}) • ${rupiahShort(planObj.price)}`, now);
   pushNotification(
     s,
     'success',
@@ -1162,7 +1162,7 @@ export function toggleBlockAccessCard(state, residentId, reason = 'Kartu Hilang 
   r.cardBlockedAt = r.cardBlocked ? now : null;
 
   if (r.cardBlocked) {
-    pushEvent(s, 'danger', `🪪 KARTU DIBLOKIR: Access Card ${r.card} milik ${r.name} (${r.unit}) dinonaktifkan (${reason})`, now);
+    pushEvent(s, 'danger', `[KARTU DIBLOKIR] Access Card ${r.card} milik ${r.name} (${r.unit}) dinonaktifkan (${reason})`, now);
     pushNotification(
       s,
       'danger',
@@ -1171,7 +1171,7 @@ export function toggleBlockAccessCard(state, residentId, reason = 'Kartu Hilang 
       now
     );
   } else {
-    pushEvent(s, 'success', `🪪 KARTU AKTIF: Access Card ${r.card} milik ${r.name} diaktifkan kembali`, now);
+    pushEvent(s, 'success', `[KARTU AKTIF] Access Card ${r.card} milik ${r.name} diaktifkan kembali`, now);
     pushNotification(
       s,
       'success',
@@ -1185,8 +1185,8 @@ export function toggleBlockAccessCard(state, residentId, reason = 'Kartu Hilang 
     result: {
       ok: true,
       message: r.cardBlocked
-        ? `🔒 Kartu ${r.card} berhasil DIBLOKIR! Coba tap di Gate A untuk menguji penolakan.`
-        : `🔓 Kartu ${r.card} diaktifkan kembali.`,
+        ? `[DIBLOKIR] Kartu ${r.card} berhasil DIBLOKIR! Coba tap di Gate A untuk menguji penolakan.`
+        : `[AKTIF] Kartu ${r.card} diaktifkan kembali.`,
     },
   };
 }
@@ -1200,7 +1200,7 @@ export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate,
   }
   const s = clone(state);
   const host = s.residents.find((r) => r.id === hostId) || s.residents[0];
-  const cleanPhone = String(guestPhone || '6281234567890').replace(/[^0-9]/g, '');
+  const cleanPhone = String(guestPhone || '').replace(/[^0-9]/g, '');
   const rawHours = Number(hours);
   const clampedHours = Number.isFinite(rawHours) ? Math.max(1, Math.min(24, Math.round(rawHours))) : 24;
   const code = generateGuestPassCode();
@@ -1215,7 +1215,7 @@ export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate,
     hostId: host.id,
     hostName: `${host.name} (${host.unit})`,
     guestName: (guestName || 'Tamu Undangan').slice(0, 40),
-    guestPhone: cleanPhone.startsWith('0') ? `62${cleanPhone.slice(1)}` : cleanPhone || '6281234567890',
+    guestPhone: cleanPhone.startsWith('0') ? `62${cleanPhone.slice(1)}` : cleanPhone,
     plate: formatPlate(plate),
     slotId: targetSlot,
     durationHours: clampedHours,
@@ -1226,7 +1226,7 @@ export function createGuestQrPass(state, { hostId, guestName, guestPhone, plate,
   if (!Array.isArray(s.guestPasses)) s.guestPasses = [];
   s.guestPasses.unshift(pass);
 
-  pushEvent(s, 'info', `📲 QR Tamu ${code} diterbitkan oleh ${host.name} untuk ${pass.guestName} (${pass.plate} → Slot ${targetSlot}, ${clampedHours} jam)`, now);
+  pushEvent(s, 'info', `[QR TAMU] ${code} diterbitkan oleh ${host.name} untuk ${pass.guestName} (${pass.plate} → Slot ${targetSlot}, ${clampedHours} jam)`, now);
   pushNotification(
     s,
     'success',
@@ -1259,7 +1259,7 @@ export function scanGuestQrPass(state, passIdOrCode, now = Date.now()) {
       at: now,
       confidence: 99.4,
     });
-    pushEvent(s, 'danger', `🚧 GATE A MAINTENANCE: Scan QR ${pass.code} (${pass.plate}) ditolak — Gate A ditutup sementara`, now);
+    pushEvent(s, 'danger', `[MAINTENANCE] GATE A MAINTENANCE: Scan QR ${pass.code} (${pass.plate}) ditolak — Gate A ditutup sementara`, now);
     return {
       state: s,
       result: {
@@ -1358,7 +1358,7 @@ export function scanGuestQrPass(state, passIdOrCode, now = Date.now()) {
     confidence: 99.4,
   });
 
-  pushEvent(s, 'success', `📲 Gate A QR Scan: ${pass.code} (${pass.guestName} • ${pass.plate}) valid → menuju Slot ${slotId}`, now);
+  pushEvent(s, 'success', `[QR TAMU] Gate A QR Scan: ${pass.code} (${pass.guestName} • ${pass.plate}) valid → menuju Slot ${slotId}`, now);
   pushNotification(
     s,
     'info',
@@ -1371,7 +1371,7 @@ export function scanGuestQrPass(state, passIdOrCode, now = Date.now()) {
     result: {
       ok: true,
       slotId,
-      message: `✅ QR ${pass.code} Valid! Palang Gate A terbuka — ${pass.plate} menuju Slot ${slotId}.`,
+      message: `[VALID] QR ${pass.code} Valid! Palang Gate A terbuka — ${pass.plate} menuju Slot ${slotId}.`,
     },
   };
 }
@@ -1397,7 +1397,7 @@ export function requestValetDropoff(state, { residentId, plate, model, lobby = '
       at: now,
       confidence: 99.4,
     });
-    pushEvent(s, 'danger', `🚧 GATE A MAINTENANCE: Valet dropoff ${rawPlate} ditolak — Gate A ditutup sementara`, now);
+    pushEvent(s, 'danger', `[MAINTENANCE] GATE A MAINTENANCE: Valet dropoff ${rawPlate} ditolak — Gate A ditutup sementara`, now);
     return {
       state: s,
       result: {
@@ -1473,7 +1473,7 @@ export function requestValetDropoff(state, { residentId, plate, model, lobby = '
   if (!Array.isArray(s.valetRequests)) s.valetRequests = [];
   s.valetRequests.unshift(vlt);
 
-  pushEvent(s, 'success', `🛎️ Valet ${ticketNo}: Petugas ${attendant} memarkirkan ${rawPlate} dari ${lobby} ke Slot ${slotId}`, now);
+  pushEvent(s, 'success', `[VALET] Valet ${ticketNo}: Petugas ${attendant} memarkirkan ${rawPlate} dari ${lobby} ke Slot ${slotId}`, now);
   pushNotification(
     s,
     'success',
@@ -1486,7 +1486,7 @@ export function requestValetDropoff(state, { residentId, plate, model, lobby = '
     result: {
       ok: true,
       slotId,
-      message: `🛎️ Tiket ${ticketNo}: Petugas ${attendant} membawa ${rawPlate} masuk dari ${lobby} ke Slot ${slotId}.`,
+      message: `[VALET] Tiket ${ticketNo}: Petugas ${attendant} membawa ${rawPlate} masuk dari ${lobby} ke Slot ${slotId}.`,
     },
   };
 }
@@ -1504,7 +1504,7 @@ export function summonValetCar(state, valetId, now = Date.now()) {
     pushNotification(
       exitRes.state,
       'info',
-      `🛎️ Mobil ${vlt.plate} Sedang Diantar ke ${vlt.lobby}`,
+      `[VALET] Mobil ${vlt.plate} Sedang Diantar ke ${vlt.lobby}`,
       `Petugas ${vlt.attendant} sedang mengeluarkan ${vlt.model} dari Slot ${vlt.slotId} menuju ${vlt.lobby}.`,
       now
     );
@@ -1512,7 +1512,7 @@ export function summonValetCar(state, valetId, now = Date.now()) {
       state: exitRes.state,
       result: {
         ok: true,
-        message: `🛎️ Petugas ${vlt.attendant} sedang mengantar ${vlt.plate} dari Slot ${vlt.slotId} ke ${vlt.lobby}!`,
+        message: `[VALET] Petugas ${vlt.attendant} sedang mengantar ${vlt.plate} dari Slot ${vlt.slotId} ke ${vlt.lobby}!`,
       },
     };
   }
@@ -1520,13 +1520,13 @@ export function summonValetCar(state, valetId, now = Date.now()) {
   pushNotification(
     s,
     'info',
-    `🛎️ Mobil ${vlt.plate} Siap di ${vlt.lobby}`,
+    `[VALET] Mobil ${vlt.plate} Siap di ${vlt.lobby}`,
     `Permintaan Valet ${vlt.ticketNo} diproses oleh ${vlt.attendant}.`,
     now
   );
   return {
     state: s,
-    result: { ok: true, message: `🛎️ Mobil ${vlt.plate} sedang disiapkan menuju ${vlt.lobby}.` },
+    result: { ok: true, message: `[VALET] Mobil ${vlt.plate} sedang disiapkan menuju ${vlt.lobby}.` },
   };
 }
 
@@ -1581,7 +1581,7 @@ export function simulateIntrusion(state, preferredSlotId = null, now = Date.now(
   pushEvent(
     s,
     'danger',
-    `🚨 INTRUSI SALAH SLOT: Tamu (${intruderPlate}) parkir di Slot Dedicated ${targetId} milik ${owner?.name || 'Penghuni'} (${owner?.unit || 'Tower A'})!`,
+    `[INTRUSI] INTRUSI SALAH SLOT: Tamu (${intruderPlate}) parkir di Slot Dedicated ${targetId} milik ${owner?.name || 'Penghuni'} (${owner?.unit || 'Tower A'})!`,
     now
   );
   return {
@@ -1589,7 +1589,7 @@ export function simulateIntrusion(state, preferredSlotId = null, now = Date.now(
     result: {
       ok: true,
       slotId: targetId,
-      message: `🚨 Simulasi Intrusi Aktif: ${intruderPlate} menyerobot Slot Dedicated ${targetId} (Milik ${owner?.name})!`,
+      message: `[INTRUSI] Simulasi Intrusi Aktif: ${intruderPlate} menyerobot Slot Dedicated ${targetId} (Milik ${owner?.name})!`,
     },
   };
 }
@@ -1622,7 +1622,7 @@ export function resolveIntrusion(state, slotId, now = Date.now()) {
   pushEvent(
     s,
     'success',
-    `👮 Sekuriti: Kendaraan pelanggar di ${slotId} dipindahkan ke ${freeVisitorSlot?.id || 'Gate Keluar'} & Smart Bollard ${slotId} dikunci kembali.`,
+    `[SEKURITI] Kendaraan pelanggar di ${slotId} dipindahkan ke ${freeVisitorSlot?.id || 'Gate Keluar'} & Smart Bollard ${slotId} dikunci kembali.`,
     now
   );
   return {
@@ -1658,7 +1658,7 @@ export function assignEvFromQueue(state, slotId = 'B03', now = Date.now()) {
     pushEvent(
       s,
       'danger',
-      `⚡ EV Charger ${slotId}: ${candidate.plate} ditolak — ANTI-PASSBACK (masih aktif di Slot ${existing.slotId})`,
+      `[EV] EV Charger ${slotId}: ${candidate.plate} ditolak — ANTI-PASSBACK (masih aktif di Slot ${existing.slotId})`,
       now
     );
     return {
@@ -1700,8 +1700,8 @@ export function assignEvFromQueue(state, slotId = 'B03', now = Date.now()) {
     paid: 0,
   });
 
-  pushEvent(s, 'success', `⚡ EV Charger ${slotId}: ${candidate.plate} (${candidate.model}) mulai mengisi daya dari 32% SoC`, now);
-  return { state: s, result: { ok: true, message: `⚡ ${candidate.plate} terhubung ke ${EV_STATIONS[slotId].name}.` } };
+  pushEvent(s, 'success', `[EV] EV Charger ${slotId}: ${candidate.plate} (${candidate.model}) mulai mengisi daya dari 32% SoC`, now);
+  return { state: s, result: { ok: true, message: `[EV] ${candidate.plate} terhubung ke ${EV_STATIONS[slotId].name}.` } };
 }
 
 export function addEvQueueItem(state, { plate, model, owner }, now = Date.now()) {
@@ -1716,7 +1716,7 @@ export function addEvQueueItem(state, { plate, model, owner }, now = Date.now())
     requestedPower: '50 kW DC',
     createdAt: now,
   });
-  pushEvent(s, 'info', `⚡ Antrean EV: ${raw} (${model || 'EV'}) masuk daftar tunggu pengisian daya`, now);
+  pushEvent(s, 'info', `[EV] Antrean EV: ${raw} (${model || 'EV'}) masuk daftar tunggu pengisian daya`, now);
   return { state: s, result: { ok: true, message: `${raw} ditambahkan ke antrean EV Charging.` } };
 }
 

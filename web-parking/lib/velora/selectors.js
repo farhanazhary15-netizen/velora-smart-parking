@@ -90,7 +90,7 @@ export function alerts(s, now = Date.now()) {
         level: 'danger',
         kind: 'intrusion',
         slot: g.id,
-        text: `🚨 SALAH SLOT: Hak milik ${assigned.name} (${assigned.unit}) diserobot ${ses ? ses.plate : 'Kendaraan Tanpa Izin'}!`,
+        text: `[INTRUSI] SALAH SLOT: Hak milik ${assigned.name} (${assigned.unit}) diserobot ${ses ? ses.plate : 'Kendaraan Tanpa Izin'}!`,
         plate: ses?.plate,
       });
     }

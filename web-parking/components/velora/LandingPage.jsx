@@ -103,7 +103,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-export default function LandingPage({ state, now, onSwitchView, onOpenClassic }) {
+export default function LandingPage({ state, now, onSwitchView }) {
   const rootRef = useRef(null);
   const [fallbackNow] = useState(() => Date.now());
   const currentNow = now || state.lastTickAt || fallbackNow;
@@ -479,7 +479,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#2C3347] bg-[#13161F] px-4 py-1.5 font-semibold text-[#F8FAFC] transition-transform active:scale-[0.97] hover:bg-[#1C212E]"
+                  className="vp-pop-dark inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#2C3347] bg-[#13161F] px-4 py-1.5 font-semibold text-[#F8FAFC] hover:bg-[#1C212E]"
                   onClick={() => onSwitchView && onSwitchView('resident')}
                 >
                   <span>Buka Portal Penghuni</span>
@@ -487,7 +487,7 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
                 </button>
                 <button
                   type="button"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#E2BD45] px-4 py-1.5 font-bold text-[#0F172A] transition-transform active:scale-[0.97] hover:bg-[#edd172]"
+                  className="vp-pop-gold inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#E2BD45] px-4 py-1.5 font-bold text-[#0F172A] hover:bg-[#edd172]"
                   onClick={() => onSwitchView && onSwitchView('admin')}
                 >
                   <span>Kalkulator ROI B2B (Admin)</span>
@@ -505,9 +505,12 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
           style={{ maxWidth: 1280, margin: '0 auto', flexWrap: 'wrap', gap: 12 }}
         >
           <span>
-            © {currentYear} <b>Velora Park Enterprise</b> — Smart Ultrasonic Apartment Parking System.
+            © {currentYear} <b>Velora Park Enterprise</b> — Interactive Smart Ultrasonic Parking Prototype (Fase 1).
           </span>
           <div className="vp-row wrap" style={{ gap: 8 }}>
+            <a href="#pricing" className="vp-btn sm gold">
+              Paket Langganan
+            </a>
             <button
               type="button"
               className="vp-btn sm"
@@ -517,16 +520,11 @@ export default function LandingPage({ state, now, onSwitchView, onOpenClassic })
             </button>
             <button
               type="button"
-              className="vp-btn sm"
+              className="vp-btn sm dark"
               onClick={() => onSwitchView && onSwitchView('admin')}
             >
               Admin Control
             </button>
-            {onOpenClassic && (
-              <button type="button" className="vp-btn sm" onClick={onOpenClassic}>
-                Mode Klasik (Versi Sebelumnya)
-              </button>
-            )}
           </div>
         </div>
       </footer>

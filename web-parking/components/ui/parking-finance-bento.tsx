@@ -128,8 +128,10 @@ interface ScaleCardItem {
 
 const GOLD = "#E2BD45";
 const GOLD_DEEP = "#C9A227";
-const EMERALD_ACCENT = "#34D399";
-const CORAL_ACCENT = "#F87171";
+const GOLD_TEXT = "#9A7406";
+const EMERALD_TEXT = "#047857";
+const EMERALD_SEG = "#059669";
+const RED_TEXT = "#DC2626";
 
 const SLIDER_CONTROLS: Array<{
   key: keyof typeof ROI_DEFAULTS;
@@ -184,9 +186,9 @@ const DEFAULT_SCALE_PRESETS: RoiPresetItem[] = [
 ];
 
 const CARD_PALETTES = [
-  { color: "#93C5FD", color2: "#60A5FA", ink: "#0F172A" },
-  { color: "#6EE7B7", color2: "#34D399", ink: "#0F172A" },
-  { color: "#F3D36B", color2: GOLD_DEEP, ink: "#0F172A" },
+  { color: "#DBEAFE", color2: "#93C5FD", ink: "#0F172A" },
+  { color: "#D1FAE5", color2: "#6EE7B7", ink: "#0F172A" },
+  { color: "#FEF08A", color2: GOLD, ink: "#0F172A" },
 ];
 
 function smoothPath(pts: ReadonlyArray<readonly [number, number]>) {
@@ -200,7 +202,7 @@ function smoothPath(pts: ReadonlyArray<readonly [number, number]>) {
     .join(" ");
 }
 
-function DarkTile({
+function WhiteTile({
   title,
   action,
   className,
@@ -214,24 +216,24 @@ function DarkTile({
   return (
     <section
       className={cn(
-        "relative flex min-w-0 flex-col overflow-hidden rounded-[26px] border border-[#262C3D] bg-[#13161F] p-5 text-[#F8FAFC]",
+        "relative flex min-w-0 flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-white p-5 text-[#0F172A] shadow-sm transition-shadow hover:shadow-md",
         className
       )}
     >
       {(title || action) && (
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {title && (
-            <h3 className="text-[13px] font-medium text-[#9BA8BE]">{title}</h3>
+            <h3 className="text-[13px] font-semibold text-slate-600">{title}</h3>
           )}
           {action}
-        </header>
+        </div>
       )}
       {children}
     </section>
   );
 }
 
-function DarkPills<T extends string>({
+function WhitePills<T extends string>({
   value,
   options,
   onChange,
@@ -246,7 +248,7 @@ function DarkPills<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex flex-wrap rounded-full border border-[#2A3144] bg-[#0B0D12] p-0.5"
+      className="inline-flex flex-wrap rounded-full border border-slate-200 bg-slate-100 p-0.5"
     >
       {options.map((o) => {
         const active = o.id === value;
@@ -258,10 +260,10 @@ function DarkPills<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.id)}
             className={cn(
-              "min-h-[30px] rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2BD45]",
+              "min-h-[32px] rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition-all duration-150 whitespace-nowrap active:translate-y-px active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]",
               active
-                ? "bg-[#F8FAFC] text-[#0B0D12]"
-                : "text-[#9BA8BE] hover:text-[#F8FAFC]"
+                ? "bg-[#0F172A] text-white shadow-[0_2px_0_#020617,0_4px_10px_rgba(15,23,42,0.18)]"
+                : "text-slate-700 hover:bg-white/70 hover:text-slate-950"
             )}
           >
             {o.text}
@@ -281,15 +283,15 @@ function PassChipSvg() {
         width="25"
         height="19"
         rx="4.5"
-        fill="#F8E7A6"
+        fill="#FFFBEB"
         stroke="#8A6D0B"
-        strokeOpacity="0.6"
+        strokeOpacity="0.65"
       />
       <path
         d="M0.5 7h7.5v6H0.5M25.5 7H18v6h7.5M8 0.5v19M18 0.5v19M8 10h10"
         fill="none"
         stroke="#8A6D0B"
-        strokeOpacity="0.55"
+        strokeOpacity="0.6"
         strokeWidth="0.9"
       />
     </svg>
@@ -471,18 +473,18 @@ export function ParkingFinanceBento({
 
   // 4. Allocation segmented bar
   const revenueSegments = [
-    { label: "Member", amount: model.revenues.memberSubscription, color: GOLD },
-    { label: "Tamu", amount: model.revenues.visitorHourly, color: EMERALD_ACCENT },
-    { label: "Anti-Bocor", amount: model.revenues.leakageRecovered, color: "#60A5FA" },
-    { label: "EV", amount: model.revenues.evCharging, color: "#C084FC" },
-    { label: "VIP", amount: model.revenues.vipBooking, color: "#94A3B8" },
+    { label: "Member", amount: model.revenues.memberSubscription, color: GOLD_DEEP },
+    { label: "Tamu", amount: model.revenues.visitorHourly, color: EMERALD_SEG },
+    { label: "Anti-Bocor", amount: model.revenues.leakageRecovered, color: "#2563EB" },
+    { label: "EV", amount: model.revenues.evCharging, color: "#7C3AED" },
+    { label: "VIP", amount: model.revenues.vipBooking, color: "#475569" },
   ];
   const costSegments = [
-    { label: "Operator", amount: model.opex.operatorPayroll, color: "#C084FC" },
-    { label: "PLN EV", amount: model.cogs.evPlnEnergy, color: "#60A5FA" },
-    { label: "SaaS", amount: model.opex.saasLicense, color: GOLD },
-    { label: "Fasilitas", amount: model.opex.facilityFixed, color: "#94A3B8" },
-    { label: "MDR+Cloud", amount: model.cogs.qrisMdr + model.cogs.cloudTelemetry, color: CORAL_ACCENT },
+    { label: "Operator", amount: model.opex.operatorPayroll, color: "#7C3AED" },
+    { label: "PLN EV", amount: model.cogs.evPlnEnergy, color: "#2563EB" },
+    { label: "SaaS", amount: model.opex.saasLicense, color: GOLD_DEEP },
+    { label: "Fasilitas", amount: model.opex.facilityFixed, color: "#475569" },
+    { label: "MDR+Cloud", amount: model.cogs.qrisMdr + model.cogs.cloudTelemetry, color: RED_TEXT },
   ];
   const activeSegments = allocTab === "Revenue" ? revenueSegments : costSegments;
   const allocTotal = Math.max(
@@ -522,27 +524,27 @@ export function ParkingFinanceBento({
   return (
     <div
       className={cn(
-        "w-full rounded-[30px] border border-[#1E2330] bg-[#0B0D12] p-4 sm:p-6 text-[#F8FAFC] shadow-xl",
+        "w-full rounded-[30px] border border-slate-200 bg-[#F8FAFC] p-4 sm:p-6 text-[#0F172A] shadow-sm",
         className
       )}
     >
-      {/* Top Bar matching Web3Bento */}
+      {/* Top Bar */}
       <nav
         className="mb-4 flex flex-wrap items-center justify-between gap-2.5 px-0.5"
         aria-label="Navigasi Model Keuangan B2B"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#2A3144] bg-[#13161F] px-3 py-1 text-[11px] font-bold text-[#E2BD45]">
+          <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-amber-300 bg-[#FFFBEB] px-3 py-1 text-[11px] font-bold text-[#78350F]">
             [Simulasi Proyeksi B2B]
           </span>
           <button
             type="button"
             onClick={() => setShowParamsDrawer((v) => !v)}
             className={cn(
-              "inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
+              "inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 active:translate-y-0.5 active:scale-[0.97]",
               showParamsDrawer
-                ? "border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]"
-                : "border-[#2A3144] bg-[#13161F] text-[#F8FAFC] hover:bg-[#1B202E]"
+                ? "vp-pop-gold border-[#C9A227] bg-[#E2BD45] text-[#0F172A]"
+                : "border-slate-300 bg-white text-slate-800 shadow-[0_2px_0_#cbd5e1] hover:-translate-y-0.5 hover:bg-slate-50"
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -552,10 +554,10 @@ export function ParkingFinanceBento({
             type="button"
             onClick={() => setShowTableDrawer((v) => !v)}
             className={cn(
-              "inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
+              "inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 active:translate-y-0.5 active:scale-[0.97]",
               showTableDrawer
-                ? "border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]"
-                : "border-[#2A3144] bg-[#13161F] text-[#F8FAFC] hover:bg-[#1B202E]"
+                ? "vp-pop-gold border-[#C9A227] bg-[#E2BD45] text-[#0F172A]"
+                : "border-slate-300 bg-white text-slate-800 shadow-[0_2px_0_#cbd5e1] hover:-translate-y-0.5 hover:bg-slate-50"
             )}
           >
             <Table2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -564,15 +566,15 @@ export function ParkingFinanceBento({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex min-h-[36px] items-center gap-2 rounded-full border border-[#2A3144] bg-[#13161F] px-3 py-1 text-xs font-medium text-[#E2E8F0] tabular-nums">
+          <span className="flex min-h-[36px] items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 tabular-nums shadow-xs">
             <span
               className="size-2 rounded-full shrink-0"
-              style={{ background: GOLD }}
+              style={{ background: GOLD_DEEP }}
               aria-hidden="true"
             />
             {model.totalSlots} Slot · {safeInput.gateLanes} Gate
           </span>
-          <span className="inline-flex min-h-[36px] items-center rounded-full bg-[#F8FAFC] px-3.5 py-1 font-mono text-xs font-semibold text-[#0B0D12]">
+          <span className="inline-flex min-h-[36px] items-center rounded-full bg-[#0F172A] px-3.5 py-1 font-mono text-xs font-semibold text-[#E2BD45]">
             velora.finance
           </span>
         </div>
@@ -580,23 +582,23 @@ export function ParkingFinanceBento({
 
       {/* Collapsible 8-Slider Parameter Drawer */}
       {showParamsDrawer && (
-        <div className="mb-4 rounded-[24px] border border-[#2A3144] bg-[#13161F] p-4 sm:p-5">
+        <div className="mb-4 rounded-[24px] border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-bold text-[#F8FAFC]">
+              <h4 className="text-sm font-bold text-[#0F172A]">
                 Variabel Asumsi Operasional &amp; Tarif [Simulasi]
               </h4>
-              <p className="text-xs text-[#9BA8BE]">
+              <p className="text-xs text-slate-600">
                 Ubah jumlah slot, trafik tamu harian, porsi QRIS, dan sesi EV untuk menguji BEP seketika.
               </p>
             </div>
-            <div className="rounded-xl border border-[#2D354B] bg-[#0B0D12] px-3 py-2 text-xs tabular-nums">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 tabular-nums">
               Manual:{" "}
-              <span className="font-semibold text-[#F87171]">
+              <span className="font-semibold text-[#DC2626]">
                 {rupiahShort(model.comparison.manual.netProfit)}/bln
               </span>{" "}
               vs Velora:{" "}
-              <span className="font-bold text-[#34D399]">
+              <span className="font-bold text-[#047857]">
                 {rupiahShort(model.comparison.velora.netProfit)}/bln
               </span>
             </div>
@@ -614,22 +616,22 @@ export function ParkingFinanceBento({
               return (
                 <div
                   key={ctrl.key}
-                  className="flex flex-col justify-between rounded-2xl border border-[#252B3B] bg-[#0B0D12] p-3"
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-3"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
                     <label
-                      htmlFor={`bento-dark-${ctrl.key}`}
-                      className="font-semibold text-[#CBD5E1]"
+                      htmlFor={`bento-white-${ctrl.key}`}
+                      className="font-semibold text-slate-700"
                     >
                       {ctrl.label}
                     </label>
-                    <span className="font-mono font-bold text-[#E2BD45] tabular-nums">
+                    <span className="font-mono font-bold text-[#8A6D0B] tabular-nums">
                       {formatted}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <input
-                      id={`bento-dark-${ctrl.key}`}
+                      id={`bento-white-${ctrl.key}`}
                       type="range"
                       min={ctrl.min}
                       max={ctrl.max}
@@ -638,7 +640,7 @@ export function ParkingFinanceBento({
                       onChange={(e) =>
                         handleFieldChange(ctrl.key, e.target.value, ctrl.min, ctrl.max)
                       }
-                      className="w-full accent-[#E2BD45] cursor-pointer"
+                      className="w-full accent-[#C9A227] cursor-pointer"
                     />
                     <input
                       type="number"
@@ -650,7 +652,7 @@ export function ParkingFinanceBento({
                       onChange={(e) =>
                         handleFieldChange(ctrl.key, e.target.value, ctrl.min, ctrl.max)
                       }
-                      className="w-20 rounded-lg border border-[#2D354B] bg-[#13161F] px-2 py-1 text-right font-mono text-xs font-semibold text-[#F8FAFC] tabular-nums"
+                      className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs font-semibold text-[#0F172A] tabular-nums"
                     />
                   </div>
                 </div>
@@ -660,30 +662,33 @@ export function ParkingFinanceBento({
         </div>
       )}
 
-      {/* ==================== 9-TILE DARK BENTO GRID (EXACT WEB3BENTO LAYOUT) ==================== */}
+      {/* ==================== 9-TILE CLEAN WHITE BENTO GRID ==================== */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* TILE 1: Hero Greeting, Net Operating Profit & 30-Day Interactive Strip */}
-        <DarkTile className="sm:col-span-2 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+        <WhiteTile className="sm:col-span-2 lg:col-span-2 lg:col-start-1 lg:row-start-1">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[26px] sm:text-[32px] font-semibold leading-[1.1] tracking-[-0.03em]">
-                Halo, <span style={{ color: GOLD }}>Pengelola</span>
+              <p className="text-[26px] sm:text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0F172A]">
+                Halo, <span style={{ color: GOLD_TEXT }}>Pengelola</span>
               </p>
-              <p className="mt-1.5 text-sm text-[#9BA8BE]">
+              <p className="mt-1.5 text-sm text-slate-600">
                 Arus kas bersih &amp; performa 30 hari gedung [Simulasi].
               </p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-[#9BA8BE]">Net Operating Profit / Bln</p>
-              <p className="mt-1 font-mono text-[28px] sm:text-[34px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
+              <p className="text-xs font-medium text-slate-600">Net Operating Profit / Bln</p>
+              <p className="mt-1 font-mono text-[28px] sm:text-[34px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[#0F172A]">
                 {rupiah(model.netOperatingProfit)}
               </p>
               <p className="mt-1.5 font-mono text-xs tabular-nums">
-                <span style={{ color: model.comparison.monthlyNetDelta >= 0 ? EMERALD_ACCENT : CORAL_ACCENT }}>
+                <span
+                  className="font-semibold"
+                  style={{ color: model.comparison.monthlyNetDelta >= 0 ? EMERALD_TEXT : RED_TEXT }}
+                >
                   {model.comparison.monthlyNetDelta >= 0 ? "+" : "−"}
                   {rupiahShort(Math.abs(model.comparison.monthlyNetDelta))} vs manual
                 </span>
-                <span className="text-[#9BA8BE]">
+                <span className="text-slate-600">
                   {" "}
                   · Margin {model.operatingMarginPct.toFixed(1)}%
                 </span>
@@ -698,15 +703,16 @@ export function ParkingFinanceBento({
               onPointerLeave={() => setHoverDayIdx(null)}
             >
               {model.daily30.map((d, i) => {
-                const hPct = Math.max(18, Math.min(100, (d.revenue / Math.max(1, model.daily30.reduce((m, x) => Math.max(m, x.revenue), 1))) * 100));
+                const maxRev = Math.max(1, model.daily30.reduce((m, x) => Math.max(m, x.revenue), 1));
+                const hPct = Math.max(18, Math.min(100, (d.revenue / maxRev) * 100));
                 const positive = d.deltaPct >= 0;
                 const activeHover = hoverDayIdx === i;
                 const barOpacity =
                   hoverDayIdx === null
-                    ? 0.4 + (Math.abs(d.deltaPct) / dailyMaxAbs) * 0.55
+                    ? 0.45 + (Math.abs(d.deltaPct) / dailyMaxAbs) * 0.55
                     : activeHover
                       ? 1
-                      : 0.28;
+                      : 0.25;
                 return (
                   <button
                     key={d.dayNumber}
@@ -715,10 +721,10 @@ export function ParkingFinanceBento({
                     onFocus={() => setHoverDayIdx(i)}
                     onBlur={() => setHoverDayIdx(null)}
                     aria-label={`Hari ${d.dayNumber}: ${rupiah(d.revenue)}`}
-                    className="relative flex-1 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2BD45]"
+                    className="relative flex-1 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
                     style={{
                       height: `${hPct}%`,
-                      background: positive ? GOLD : CORAL_ACCENT,
+                      background: positive ? GOLD_DEEP : RED_TEXT,
                       opacity: Math.min(1, barOpacity),
                       transform: activeHover && !shouldReduceMotion ? "scaleY(1.06)" : "scaleY(1)",
                       transformOrigin: "bottom",
@@ -730,9 +736,9 @@ export function ParkingFinanceBento({
                 );
               })}
             </div>
-            <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] text-[#9BA8BE]">
+            <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] text-slate-600">
               <span>Hari 1</span>
-              <span className="text-[#F8FAFC] tabular-nums" aria-live="polite">
+              <span className="font-semibold text-[#0F172A] tabular-nums" aria-live="polite">
                 {hoverDayIdx !== null
                   ? `H-${model.daily30[hoverDayIdx].dayNumber} · ${rupiah(model.daily30[hoverDayIdx].revenue)} (${model.daily30[hoverDayIdx].deltaPct >= 0 ? "+" : "−"}${Math.abs(model.daily30[hoverDayIdx].deltaPct).toFixed(1)}%)`
                   : `Proyeksi ${model.projectedDailyCars} mobil/hari`}
@@ -740,10 +746,10 @@ export function ParkingFinanceBento({
               <span>Hari 30</span>
             </div>
           </div>
-        </DarkTile>
+        </WhiteTile>
 
-        {/* TILE 2: Fanned Stack of 3 Property Scale Cards (Zero Credit Card Fields / Zero Backdrop Blur) */}
-        <DarkTile
+        {/* TILE 2: Fanned Stack of 3 Property Scale Cards (Clean White Dock, Zero Backdrop Blur) */}
+        <WhiteTile
           title={
             <span>
               Skala Gedung <sup className="font-mono text-[10px]">{scaleCards.length}</sup>
@@ -774,13 +780,13 @@ export function ParkingFinanceBento({
                     }}
                     aria-label={`Preset ${c.label} (${c.scaleDetail})${isFront ? ", aktif" : ", pilih preset"}`}
                     aria-pressed={isFront}
-                    className="group absolute left-1/2 top-0 block w-[calc(100%-32px)] max-w-[300px] rounded-[12px] p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2BD45]"
+                    className="group absolute left-1/2 top-0 block w-[calc(100%-32px)] max-w-[300px] rounded-[12px] p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
                     style={{
                       zIndex: pos + 1,
                       transform: `translateX(-50%) translateY(${yOffset}px) scale(${1 - fromFront * 0.055})`,
                       transformOrigin: "top center",
                       color: c.ink,
-                      boxShadow: "0 -10px 28px -12px rgba(0, 0, 0, 0.78)",
+                      boxShadow: "0 -6px 20px -10px rgba(15, 23, 42, 0.25)",
                       transition: shouldReduceMotion
                         ? "none"
                         : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -794,12 +800,12 @@ export function ParkingFinanceBento({
                           className="absolute inset-0 rounded-[12px]"
                           style={{
                             backgroundImage: [
-                              "linear-gradient(180deg, rgba(255,255,255,0.28) 0%, transparent 36%)",
+                              "linear-gradient(180deg, rgba(255,255,255,0.35) 0%, transparent 36%)",
                               `radial-gradient(110% 90% at 100% 0%, ${c.color2} 0%, transparent 60%)`,
                               `linear-gradient(135deg, ${c.color} 0%, ${c.color2} 100%)`,
                             ].join(", "),
                             boxShadow:
-                              "inset 0 1px 0 rgba(255,255,255,0.48), inset 0 0 0 1px rgba(15,23,42,0.16)",
+                              "inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 1px rgba(15,23,42,0.18)",
                           }}
                         />
                         {!shouldReduceMotion && (
@@ -808,7 +814,7 @@ export function ParkingFinanceBento({
                             className="absolute inset-0"
                             style={{
                               backgroundImage:
-                                "linear-gradient(115deg, transparent 20%, rgba(255,255,255,0.34) 48%, transparent 76%)",
+                                "linear-gradient(115deg, transparent 20%, rgba(255,255,255,0.45) 48%, transparent 76%)",
                               transform: `translateX(${((glare + fromFront * 12) - 50) * 0.6}%)`,
                               transition: "transform 350ms ease",
                             }}
@@ -835,31 +841,31 @@ export function ParkingFinanceBento({
               })}
             </div>
 
-            {/* Solid Dark Dock Panel (NO backdrop-blur) */}
+            {/* Solid Clean White/Slate Dock Panel */}
             <div
-              className="relative z-10 flex shrink-0 items-end justify-between gap-3 border-t border-[#282F42] bg-[#171B26] px-5 pb-4 pt-3"
+              className="relative z-10 flex shrink-0 items-end justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 pb-4 pt-3"
               aria-live="polite"
             >
               <div className="min-w-0">
-                <p className="truncate font-mono text-[13px] font-semibold tabular-nums text-[#F8FAFC]">
+                <p className="truncate font-mono text-[13px] font-bold tabular-nums text-[#0F172A]">
                   {frontCard.passCode} · {frontCard.label}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[#9BA8BE]">
+                <p className="mt-0.5 truncate text-[11px] text-slate-600">
                   {frontCard.scaleDetail}
                 </p>
               </div>
-              <p className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-[#E2BD45]">
+              <p className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-[#8A6D0B]">
                 {rupiahShort(model.netOperatingProfit)}/bln
               </p>
             </div>
           </div>
-        </DarkTile>
+        </WhiteTile>
 
         {/* TILE 3: Semicircular Gross Margin & Scenario Gauge */}
-        <DarkTile
+        <WhiteTile
           title="Gross Margin"
           className="lg:col-start-4 lg:row-start-1"
-          action={<span className="font-mono text-[11px] text-[#9BA8BE]">simulasi</span>}
+          action={<span className="font-mono text-[11px] text-slate-600">simulasi</span>}
         >
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="relative" style={{ width: 150, height: 86 }}>
@@ -867,14 +873,14 @@ export function ParkingFinanceBento({
                 <path
                   d="M 13 78 A 62 62 0 0 1 137 78"
                   fill="none"
-                  stroke="#262C3D"
+                  stroke="#E2E8F0"
                   strokeWidth="10"
                   strokeLinecap="round"
                 />
                 <path
                   d="M 13 78 A 62 62 0 0 1 137 78"
                   fill="none"
-                  stroke={GOLD}
+                  stroke={GOLD_DEEP}
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={gaugeArcLen}
@@ -894,38 +900,38 @@ export function ParkingFinanceBento({
                     y1="78"
                     x2="75"
                     y2="30"
-                    stroke="#F8FAFC"
+                    stroke="#0F172A"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                   />
                 </g>
-                <circle cx="75" cy="78" r="5" fill="#F8FAFC" />
+                <circle cx="75" cy="78" r="5" fill="#0F172A" />
               </svg>
             </div>
-            <p className="mt-2 font-mono text-[26px] font-semibold leading-none tabular-nums">
+            <p className="mt-2 font-mono text-[26px] font-bold leading-none tabular-nums text-[#0F172A]">
               {model.grossMarginPct.toFixed(1)}
-              <span className="text-sm text-[#9BA8BE]">%</span>
+              <span className="text-sm font-semibold text-slate-600">%</span>
             </p>
-            <p className="mt-1 font-mono text-[11px] tabular-nums text-[#9BA8BE]">
+            <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-600">
               COGS {rupiahShort(model.cogs.totalCogs)} / bln
             </p>
           </div>
           <div className="mt-4 flex justify-center">
-            <DarkPills
+            <WhitePills
               label="Pilih skenario proyeksi"
               value={scenario}
               options={SCENARIO_PILLS}
               onChange={setScenario}
             />
           </div>
-        </DarkTile>
+        </WhiteTile>
 
         {/* TILE 4: Cumulative Gross Profit vs Investment BEP Dual Chart */}
-        <DarkTile
+        <WhiteTile
           title="Kumulatif Gross Profit vs Total Investasi (BEP)"
           className="sm:col-span-2 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-2"
           action={
-            <DarkPills
+            <WhitePills
               label="Pilih horizon proyeksi"
               value={horizon}
               options={HORIZON_OPTIONS.map((h) => ({ id: h, text: h }))}
@@ -935,33 +941,37 @@ export function ParkingFinanceBento({
         >
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
             <div>
-              <p className="flex items-center gap-2 text-xs text-[#9BA8BE]">
+              <p className="flex items-center gap-2 text-xs font-medium text-slate-600">
                 <span
                   className="h-[3px] w-4 rounded-full"
-                  style={{ background: GOLD }}
+                  style={{ background: GOLD_TEXT }}
                   aria-hidden="true"
                 />
                 Gross Profit Kumulatif
               </p>
-              <p className="mt-1 font-mono text-[20px] font-semibold tabular-nums">
+              <p className="mt-1 font-mono text-[20px] font-bold tabular-nums text-[#0F172A]">
                 {rupiah(activePoint.cumulativeGrossProfit)}
               </p>
             </div>
             <div>
-              <p className="flex items-center gap-2 text-xs text-[#9BA8BE]">
+              <p className="flex items-center gap-2 text-xs font-medium text-slate-600">
                 <span
-                  className="h-0 w-4 border-t-2 border-dashed border-[#9BA8BE]"
+                  className="h-0 w-4 border-t-2 border-dashed border-slate-500"
                   aria-hidden="true"
                 />
                 CAPEX + Kumulatif OPEX
               </p>
-              <p className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[#CBD5E1]">
+              <p className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-slate-700">
                 {rupiah(activePoint.cumulativeTotalOutflow)}
               </p>
             </div>
             <span
-              className="ml-auto rounded-full px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums text-[#0F172A]"
-              style={{ background: model.bepMonth ? GOLD : EMERALD_ACCENT }}
+              className="ml-auto rounded-full px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums"
+              style={
+                model.bepMonth
+                  ? { background: GOLD, color: "#0F172A" }
+                  : { background: EMERALD_TEXT, color: "#FFFFFF" }
+              }
             >
               {model.bepMonth ? `BEP Bln ke-${model.bepMonth}` : `ROI ${Math.round(model.roi3yPct)}%`}
             </span>
@@ -988,8 +998,8 @@ export function ParkingFinanceBento({
             >
               <defs>
                 <linearGradient id={`${uid}-grad`} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor={GOLD} stopOpacity="0.28" />
-                  <stop offset="1" stopColor={GOLD} stopOpacity="0" />
+                  <stop offset="0" stopColor={GOLD} stopOpacity="0.34" />
+                  <stop offset="1" stopColor={GOLD} stopOpacity="0.02" />
                 </linearGradient>
               </defs>
               {[0.25, 0.5, 0.75].map((f) => (
@@ -1001,7 +1011,7 @@ export function ParkingFinanceBento({
                   y2={H * f}
                   vectorEffect="non-scaling-stroke"
                   strokeDasharray="1 5"
-                  stroke="#2D354B"
+                  stroke="#CBD5E1"
                 />
               ))}
               <path d={`${pathProfit} L ${W} ${H} L 0 ${H} Z`} fill={`url(#${uid}-grad)`} />
@@ -1011,7 +1021,7 @@ export function ParkingFinanceBento({
                 strokeWidth={1.75}
                 strokeDasharray="5 5"
                 vectorEffect="non-scaling-stroke"
-                stroke="#9BA8BE"
+                stroke="#64748B"
               />
               <path
                 d={pathProfit}
@@ -1019,12 +1029,12 @@ export function ParkingFinanceBento({
                 strokeWidth={2.5}
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
-                stroke={GOLD}
+                stroke={GOLD_TEXT}
               />
             </svg>
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-[#475569]"
+              className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-slate-400"
               style={{
                 left: chartLeftPct,
                 opacity: scrubMonthIdx !== null ? 1 : 0,
@@ -1033,16 +1043,16 @@ export function ParkingFinanceBento({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#13161F]"
+              className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-xs"
               style={{
                 left: chartLeftPct,
                 top: `${(ptsProfit[activeChartIdx][1] / H) * 100}%`,
-                background: GOLD,
+                background: GOLD_TEXT,
               }}
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#13161F] bg-[#9BA8BE]"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-600"
               style={{
                 left: chartLeftPct,
                 top: `${(ptsOutflow[activeChartIdx][1] / H) * 100}%`,
@@ -1050,23 +1060,23 @@ export function ParkingFinanceBento({
               }}
             />
           </div>
-          <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-[#9BA8BE]">
+          <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-slate-600">
             <span>{chartAxisLabels[0]}</span>
-            <span className="text-[#E2BD45] tabular-nums">
+            <span className="font-semibold text-[#8A6D0B] tabular-nums">
               {scrubMonthIdx !== null
                 ? `Bulan ke-${activePoint.month} · Kas Bersih ${rupiahShort(activePoint.cumulativeNetCashflow)}`
                 : chartAxisLabels.slice(1, -1).join(" · ")}
             </span>
             <span>{chartAxisLabels[chartAxisLabels.length - 1]}</span>
           </div>
-        </DarkTile>
+        </WhiteTile>
 
         {/* TILE 5: Allocation Segmented Bar */}
-        <DarkTile
+        <WhiteTile
           title="Komposisi Kas"
           className="lg:col-start-3 lg:row-start-2"
           action={
-            <DarkPills
+            <WhitePills
               label="Pilih komposisi pendapatan atau biaya"
               value={allocTab}
               options={[
@@ -1077,7 +1087,7 @@ export function ParkingFinanceBento({
             />
           }
         >
-          <p className="font-mono text-[20px] font-semibold tabular-nums">
+          <p className="font-mono text-[20px] font-bold tabular-nums text-[#0F172A]">
             {rupiah(allocTotal)}
           </p>
           <div
@@ -1107,7 +1117,7 @@ export function ParkingFinanceBento({
                 onPointerEnter={() => setHoverAllocIdx(i)}
                 onPointerLeave={() => setHoverAllocIdx(null)}
               >
-                <span className="flex items-center gap-1.5 truncate text-[#CBD5E1]">
+                <span className="flex items-center gap-1.5 truncate font-medium text-slate-700">
                   <span
                     className="size-2 shrink-0 rounded-full"
                     style={{ background: seg.color }}
@@ -1115,20 +1125,20 @@ export function ParkingFinanceBento({
                   />
                   <span className="truncate">{seg.label}</span>
                 </span>
-                <span className="font-mono tabular-nums text-[#9BA8BE]">
+                <span className="font-mono font-semibold tabular-nums text-slate-600">
                   {((seg.amount / allocTotal) * 100).toFixed(0)}%
                 </span>
               </li>
             ))}
           </ul>
-        </DarkTile>
+        </WhiteTile>
 
         {/* TILE 6: Solid Gold Accent Tall Card (WCAG AA Dark Text #0F172A on #E2BD45) */}
         <section
-          className="relative flex min-w-0 flex-col overflow-hidden rounded-[26px] p-5 lg:col-start-4 lg:row-span-2 lg:row-start-2"
+          className="relative flex min-w-0 flex-col overflow-hidden rounded-[26px] border border-[#C9A227] p-5 shadow-sm lg:col-start-4 lg:row-span-2 lg:row-start-2"
           style={{ background: GOLD, color: "#0F172A" }}
         >
-          <header className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-[13px] font-bold text-[#0F172A]">Kelayakan ROI</h3>
             <span
               className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0F172A]"
@@ -1141,7 +1151,7 @@ export function ParkingFinanceBento({
               )}
               <span>{model.bepMonth && model.bepMonth <= 24 ? "Layak" : "Pantau"}</span>
             </span>
-          </header>
+          </div>
 
           <p className="mt-5 font-mono text-[46px] font-semibold leading-none tracking-[-0.05em] tabular-nums text-[#0F172A]">
             {Math.round(model.roi3yPct)}
@@ -1213,7 +1223,7 @@ export function ParkingFinanceBento({
             <button
               type="button"
               onClick={handleExportFinanceCsv}
-              className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0F172A] px-3 py-2.5 text-xs font-bold text-[#E2BD45] transition-transform active:scale-[0.98] hover:bg-[#1E293B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
+              className="vp-pop-dark mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0F172A] px-3 py-2.5 text-xs font-bold text-[#E2BD45] hover:bg-[#1E293B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Unduh CSV P&amp;L &amp; BEP</span>
@@ -1222,22 +1232,26 @@ export function ParkingFinanceBento({
         </section>
 
         {/* TILE 7: Daily Volume BEP Range Indicator */}
-        <DarkTile
+        <WhiteTile
           title="BEP Volume Harian"
           className="lg:col-start-3 lg:row-start-3"
           action={
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0F172A]"
-              style={{ background: aboveBep ? GOLD : CORAL_ACCENT }}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold"
+              style={
+                aboveBep
+                  ? { background: GOLD, color: "#0F172A" }
+                  : { background: RED_TEXT, color: "#FFFFFF" }
+              }
             >
               {aboveBep ? "Di Atas BEP" : "Di Bawah BEP"}
             </span>
           }
         >
-          <p className="font-mono text-[22px] font-semibold tabular-nums">
+          <p className="font-mono text-[22px] font-bold tabular-nums text-[#0F172A]">
             {model.projectedDailyCars} mobil/hari
           </p>
-          <p className="font-mono text-[11px] text-[#9BA8BE]">
+          <p className="font-mono text-[11px] text-slate-600">
             proyeksi trafik ({scenario})
           </p>
 
@@ -1246,52 +1260,52 @@ export function ParkingFinanceBento({
             role="img"
             aria-label={`Volume harian ${model.projectedDailyCars} mobil terhadap titik BEP ${model.bepDailyCars} mobil per hari`}
           >
-            <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#262C3D]" />
+            <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-slate-200" />
             <div
               className="absolute top-1/2 h-10 -translate-y-1/2 rounded-[10px]"
               style={{
                 left: `${posPct(optimalLo)}%`,
                 width: `${Math.max(8, posPct(optimalHi) - posPct(optimalLo))}%`,
                 background:
-                  "repeating-linear-gradient(135deg, rgba(226,189,69,0.28) 0 6px, rgba(226,189,69,0.12) 6px 12px)",
-                boxShadow: "inset 0 0 0 1px rgba(226,189,69,0.55)",
+                  "repeating-linear-gradient(135deg, rgba(201,162,39,0.28) 0 6px, rgba(201,162,39,0.12) 6px 12px)",
+                boxShadow: "inset 0 0 0 1px rgba(154,116,6,0.55)",
               }}
             />
             <div
-              className="absolute top-1/2 h-14 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F8FAFC]"
+              className="absolute top-1/2 h-14 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0F172A]"
               style={{ left: `${posPct(model.projectedDailyCars)}%` }}
             />
           </div>
 
-          <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-[#9BA8BE]">
+          <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-slate-600">
             <span>BEP {model.bepDailyCars} mbl</span>
             <span>Target {Math.round(optimalHi)} mbl</span>
           </div>
-          <p className="mt-auto pt-4 text-xs text-[#9BA8BE]">
+          <p className="mt-auto pt-4 text-xs text-slate-600">
             ARPS rata-rata{" "}
-            <span className="font-mono font-semibold tabular-nums text-[#F8FAFC]">
+            <span className="font-mono font-bold tabular-nums text-[#0F172A]">
               {rupiahShort(model.arps)}/slot
             </span>
           </p>
-        </DarkTile>
+        </WhiteTile>
 
-        {/* TILE 8: Deterministic Traffic Cycles & Leakage Stream (42 bars, NO Math.random) */}
-        <DarkTile
+        {/* TILE 8: Deterministic Traffic Cycles & Leakage Stream (42 bars, zero random) */}
+        <WhiteTile
           title="Siklus Trafik & Pemulihan Kebocoran"
           className="sm:col-span-2 lg:col-span-2 lg:col-start-1 lg:row-start-4"
-          action={<span className="font-mono text-[11px] text-[#9BA8BE]">42 siklus [Simulasi]</span>}
+          action={<span className="font-mono text-[11px] text-slate-600">42 siklus [Simulasi]</span>}
         >
           <div className="flex items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-[22px] font-semibold tabular-nums">
+              <p className="font-mono text-[22px] font-bold tabular-nums text-[#0F172A]">
                 +{rupiah(model.revenues.leakageRecovered)}
-                <span className="text-xs font-normal text-[#9BA8BE]"> / bln</span>
+                <span className="text-xs font-normal text-slate-600"> / bln</span>
               </p>
-              <p className="font-mono text-[11px] tabular-nums text-[#9BA8BE]">
+              <p className="font-mono text-[11px] tabular-nums text-slate-600">
                 {safeInput.leakagePct}% kebocoran kasir manual terselamatkan
               </p>
             </div>
-            <p className="font-mono text-[11px] text-[#9BA8BE]">Gate ANPR + RFID</p>
+            <p className="font-mono text-[11px] font-medium text-slate-600">Gate ANPR + RFID</p>
           </div>
 
           <div
@@ -1307,35 +1321,35 @@ export function ParkingFinanceBento({
                   className="flex-1 rounded-[3px]"
                   style={{
                     height: `${b.fill * 100}%`,
-                    background: isLast ? GOLD : "#9BA8BE",
-                    opacity: isLast ? 1 : 0.18 + (i / cycleBars.length) * 0.45,
+                    background: isLast ? GOLD_DEEP : "#64748B",
+                    opacity: isLast ? 1 : 0.22 + (i / cycleBars.length) * 0.48,
                   }}
                 />
               );
             })}
           </div>
 
-          <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-[#262C3D] pt-3">
+          <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-200 pt-3">
             {[
               ["BEP Harian", `${model.bepDailyCars} mbl`],
               ["Efisiensi Shift", `+${rupiahShort(model.staffSaving)}`],
               ["Net Margin", `${model.operatingMarginPct.toFixed(1)}%`],
             ].map(([k, v]) => (
               <div key={k} className="min-w-0">
-                <dt className="text-[11px] text-[#9BA8BE]">{k}</dt>
-                <dd className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[#F8FAFC]">
+                <dt className="text-[11px] text-slate-600">{k}</dt>
+                <dd className="mt-0.5 font-mono text-[13px] font-bold tabular-nums text-[#0F172A]">
                   {v}
                 </dd>
               </div>
             ))}
           </dl>
-        </DarkTile>
+        </WhiteTile>
 
         {/* TILE 9: 4-Row Monthly Cashflow Ledger (P&L) */}
-        <DarkTile
+        <WhiteTile
           title="Rincian Arus Kas Bulanan (P&L)"
           className="sm:col-span-2 lg:col-span-2 lg:col-start-3 lg:row-start-4"
-          action={<span className="font-mono text-[11px] text-[#9BA8BE]">bulanan</span>}
+          action={<span className="font-mono text-[11px] text-slate-600">bulanan</span>}
         >
           <ul className="-mx-2 -my-1 space-y-1">
             {[
@@ -1345,8 +1359,9 @@ export function ParkingFinanceBento({
                 title: "Langganan Penghuni & Tarif Tamu",
                 detail: `${safeInput.baseMemberCount} member · ${model.projectedDailyCars} tamu/hari`,
                 amount: `+${rupiah(model.revenues.memberSubscription + model.revenues.visitorHourly)}`,
+                amountColor: EMERALD_TEXT,
                 tag: "rutin",
-                tagColor: EMERALD_ACCENT,
+                tagColor: EMERALD_TEXT,
               },
               {
                 id: "pnl-rev-add",
@@ -1354,8 +1369,9 @@ export function ParkingFinanceBento({
                 title: "EV Charging, VIP & Pemulihan Bocor",
                 detail: `${safeInput.evDailySessions} sesi EV/hari · ${safeInput.leakagePct}% leakage`,
                 amount: `+${rupiah(model.revenues.evCharging + model.revenues.vipBooking + model.revenues.leakageRecovered)}`,
+                amountColor: EMERALD_TEXT,
                 tag: "terukur",
-                tagColor: GOLD,
+                tagColor: GOLD_TEXT,
               },
               {
                 id: "pnl-cogs",
@@ -1363,8 +1379,9 @@ export function ParkingFinanceBento({
                 title: "Total HPP / COGS (QRIS, PLN EV, Cloud)",
                 detail: `MDR ${safeInput.qrisMdrPct}% · PLN Rp ${safeInput.evPlnCostPerKwh}/kWh`,
                 amount: `−${rupiah(model.cogs.totalCogs)}`,
+                amountColor: "#0F172A",
                 tag: "variabel",
-                tagColor: "#CBD5E1",
+                tagColor: "#475569",
               },
               {
                 id: "pnl-opex",
@@ -1372,29 +1389,33 @@ export function ParkingFinanceBento({
                 title: "Total OPEX (SaaS, Operator, Rawat)",
                 detail: `${safeInput.operatorCount} operator · ${model.totalSlots} slot SaaS`,
                 amount: `−${rupiah(model.opex.totalOpex)}`,
+                amountColor: "#0F172A",
                 tag: "tetap",
-                tagColor: "#CBD5E1",
+                tagColor: "#475569",
               },
             ].map((row) => {
               const RowIcon = row.Icon;
               return (
                 <li
                   key={row.id}
-                  className="flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-[#191E2B]"
+                  className="flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-slate-50"
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1D2230] text-[#E2BD45]">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-amber-200 bg-amber-50 text-[#8A6D0B]">
                     <RowIcon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-[#F8FAFC]">
+                    <p className="truncate text-[13px] font-semibold text-[#0F172A]">
                       {row.title}
                     </p>
-                    <p className="truncate text-[11px] text-[#9BA8BE]">
+                    <p className="truncate text-[11px] text-slate-600">
                       {row.detail}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-mono text-[13px] font-semibold tabular-nums text-[#F8FAFC]">
+                    <p
+                      className="font-mono text-[13px] font-bold tabular-nums"
+                      style={{ color: row.amountColor }}
+                    >
                       {row.amount}
                     </p>
                     <p
@@ -1408,25 +1429,25 @@ export function ParkingFinanceBento({
               );
             })}
           </ul>
-        </DarkTile>
+        </WhiteTile>
       </div>
 
       {/* Collapsible Static Itemized CAPEX & P&L Table (Zero Row Transitions, Right-Aligned .num) */}
       {showTableDrawer && (
-        <div className="mt-4 rounded-[24px] border border-[#262C3D] bg-[#13161F] p-4 sm:p-5">
+        <div className="mt-4 rounded-[24px] border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-bold text-[#F8FAFC]">
+              <h4 className="text-sm font-bold text-[#0F172A]">
                 Laporan Rinci CAPEX, COGS, OPEX &amp; Titik Impas (P&amp;L)
               </h4>
-              <p className="text-xs text-[#9BA8BE]">
+              <p className="text-xs text-slate-600">
                 Skenario {scenario} · Horizon {horizonMonths} bulan · [Simulasi Proyeksi B2B]
               </p>
             </div>
             <button
               type="button"
               onClick={handleExportFinanceCsv}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#E2BD45] px-3.5 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#edd172]"
+              className="vp-pop-gold inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#E2BD45] px-3.5 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#edd172]"
             >
               <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Ekspor CSV P&amp;L</span>
@@ -1436,32 +1457,32 @@ export function ParkingFinanceBento({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[600px] border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#2A3144] text-left text-[11px] uppercase tracking-wider text-[#9BA8BE]">
+                <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wider text-slate-600">
                   <th className="py-2.5 pr-3 font-semibold">Komponen Finansial</th>
                   <th className="py-2.5 px-3 font-semibold">Kategori</th>
                   <th className="py-2.5 px-3 font-semibold">Basis Perhitungan</th>
                   <th className="py-2.5 pl-3 text-right font-semibold">Nilai (Rp)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E2330] text-[#E2E8F0]">
+              <tbody className="divide-y divide-slate-200 text-slate-800">
                 {[
-                  ["Langganan Penghuni (MRR)", "REVENUE", `${safeInput.baseMemberCount} penghuni + tier`, rupiah(model.revenues.memberSubscription), "text-[#34D399]"],
-                  ["Tarif Parkir Tamu Progresif", "REVENUE", `${model.projectedDailyCars} mobil/hari x 30 hr`, rupiah(model.revenues.visitorHourly), "text-[#34D399]"],
-                  ["EV Charging & Idle Fee", "REVENUE", `${safeInput.evDailySessions} sesi/hari x ${safeInput.evAvgKwh} kWh`, rupiah(model.revenues.evCharging), "text-[#34D399]"],
-                  ["Booking Slot VIP & Pemulihan Kebocoran", "REVENUE", `${safeInput.vipDailyBookings} booking + ${safeInput.leakagePct}% anti-bocor`, rupiah(model.revenues.vipBooking + model.revenues.leakageRecovered), "text-[#34D399]"],
-                  ["Total Pendapatan Kotor / Bulan", "SUBTOTAL", `ARPS ${rupiahShort(model.arps)}/slot`, rupiah(model.revenues.totalRevenue), "font-bold text-[#E2BD45]"],
-                  ["MDR Payment Gateway QRIS", "COGS", `${safeInput.qrisMdrPct}% x ${safeInput.qrisSharePct}% omzet`, `- ${rupiah(model.cogs.qrisMdr)}`, "text-[#F87171]"],
-                  ["HPP Listrik PLN EV Charger", "COGS", `Rp ${safeInput.evPlnCostPerKwh}/kWh`, `- ${rupiah(model.cogs.evPlnEnergy)}`, "text-[#F87171]"],
-                  ["Cloud & Telemetri Sensor/ANPR", "COGS", `${model.totalSlots} slot x Rp ${safeInput.cloudVarPerSlot}`, `- ${rupiah(model.cogs.cloudTelemetry)}`, "text-[#F87171]"],
-                  ["Laba Kotor (Gross Profit)", "MARGIN", `Gross Margin ${model.grossMarginPct.toFixed(1)}%`, rupiah(model.grossProfit), "font-bold text-[#F8FAFC]"],
-                  ["OPEX Bulanan (SaaS, Operator, Rawat, Gate)", "OPEX", `${safeInput.operatorCount} personil & pemeliharaan`, `- ${rupiah(model.opex.totalOpex)}`, "text-[#F87171]"],
-                  ["Net Operating Profit / Bulan", "EBITDA", `Operating Margin ${model.operatingMarginPct.toFixed(1)}%`, rupiah(model.netOperatingProfit), "font-bold text-[#34D399]"],
-                  ["Total Investasi Awal (CAPEX)", "CAPEX", `${model.totalSlots} slot + ${safeInput.gateLanes} lajur gate`, rupiah(model.capex.totalCapex), "font-bold text-[#E2BD45]"],
+                  ["Langganan Penghuni (MRR)", "REVENUE", `${safeInput.baseMemberCount} penghuni + tier`, rupiah(model.revenues.memberSubscription), "text-[#047857] font-semibold"],
+                  ["Tarif Parkir Tamu Progresif", "REVENUE", `${model.projectedDailyCars} mobil/hari x 30 hr`, rupiah(model.revenues.visitorHourly), "text-[#047857] font-semibold"],
+                  ["EV Charging & Idle Fee", "REVENUE", `${safeInput.evDailySessions} sesi/hari x ${safeInput.evAvgKwh} kWh`, rupiah(model.revenues.evCharging), "text-[#047857] font-semibold"],
+                  ["Booking Slot VIP & Pemulihan Kebocoran", "REVENUE", `${safeInput.vipDailyBookings} booking + ${safeInput.leakagePct}% anti-bocor`, rupiah(model.revenues.vipBooking + model.revenues.leakageRecovered), "text-[#047857] font-semibold"],
+                  ["Total Pendapatan Kotor / Bulan", "SUBTOTAL", `ARPS ${rupiahShort(model.arps)}/slot`, rupiah(model.revenues.totalRevenue), "font-bold text-[#8A6D0B]"],
+                  ["MDR Payment Gateway QRIS", "COGS", `${safeInput.qrisMdrPct}% x ${safeInput.qrisSharePct}% omzet`, `- ${rupiah(model.cogs.qrisMdr)}`, "text-[#DC2626]"],
+                  ["HPP Listrik PLN EV Charger", "COGS", `Rp ${safeInput.evPlnCostPerKwh}/kWh`, `- ${rupiah(model.cogs.evPlnEnergy)}`, "text-[#DC2626]"],
+                  ["Cloud & Telemetri Sensor/ANPR", "COGS", `${model.totalSlots} slot x Rp ${safeInput.cloudVarPerSlot}`, `- ${rupiah(model.cogs.cloudTelemetry)}`, "text-[#DC2626]"],
+                  ["Laba Kotor (Gross Profit)", "MARGIN", `Gross Margin ${model.grossMarginPct.toFixed(1)}%`, rupiah(model.grossProfit), "font-bold text-[#0F172A]"],
+                  ["OPEX Bulanan (SaaS, Operator, Rawat, Gate)", "OPEX", `${safeInput.operatorCount} personil & pemeliharaan`, `- ${rupiah(model.opex.totalOpex)}`, "text-[#DC2626]"],
+                  ["Net Operating Profit / Bulan", "EBITDA", `Operating Margin ${model.operatingMarginPct.toFixed(1)}%`, rupiah(model.netOperatingProfit), "font-bold text-[#047857]"],
+                  ["Total Investasi Awal (CAPEX)", "CAPEX", `${model.totalSlots} slot + ${safeInput.gateLanes} lajur gate`, rupiah(model.capex.totalCapex), "font-bold text-[#8A6D0B]"],
                 ].map(([name, cat, basis, valStr, valCls]) => (
                   <tr key={name}>
-                    <td className="py-2.5 pr-3 font-medium text-[#F8FAFC]">{name}</td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-[#9BA8BE]">{cat}</td>
-                    <td className="py-2.5 px-3 text-[#CBD5E1] tabular-nums">{basis}</td>
+                    <td className="py-2.5 pr-3 font-medium text-[#0F172A]">{name}</td>
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">{cat}</td>
+                    <td className="py-2.5 px-3 text-slate-700 tabular-nums">{basis}</td>
                     <td className={cn("py-2.5 pl-3 text-right font-mono tabular-nums", valCls)}>
                       {valStr}
                     </td>

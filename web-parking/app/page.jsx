@@ -1,16 +1,6 @@
 'use client';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import HeroSection from '../components/HeroSection';
-import LiveStats from '../components/LiveStats';
-import CampusNavigation from '../components/CampusNavigation';
-import HowItWorks from '../components/HowItWorks';
-import AdminDashboard from '../components/AdminDashboard';
-import Modals from '../components/Modals';
-import LiveTicker from '../components/LiveTicker';
-import { ParkingProvider, ParkingContext } from '../context/ParkingContext';
 
 import { useVelora, useNow, useEngine } from '../lib/velora/store';
 import { getAdminSession } from '../lib/velora/security';
@@ -19,75 +9,6 @@ import { AdminPinGateModal } from '../components/velora/SmartServices';
 import LandingPage from '../components/velora/LandingPage';
 import ResidentPortal from '../components/velora/ResidentPortal';
 import AdminPortal from '../components/velora/AdminPortal';
-
-function ClassicLayout({ onBackToVelora }) {
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [activeModal, setActiveModal] = useState(null);
-  const { isAdmin } = useContext(ParkingContext);
-
-  const toggleLightMode = () => {
-    document.body.classList.toggle('light-mode');
-  };
-
-  return (
-    <>
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 18,
-          left: 18,
-          zIndex: 9999,
-        }}
-      >
-        <button
-          onClick={onBackToVelora}
-          className="inline-flex items-center gap-2"
-          style={{
-            background: 'linear-gradient(180deg, #e2bd45, #c9a227)',
-            color: '#0f172a',
-            border: 0,
-            padding: '10px 18px',
-            borderRadius: 999,
-            fontWeight: 700,
-            fontSize: 13,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
-            cursor: 'pointer',
-          }}
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Kembali ke Velora Park (New White UI)</span>
-        </button>
-      </div>
-
-      {!isAdmin && (
-        <>
-          <Navbar
-            openAdminLogin={() => setShowAdminLogin(true)}
-            openModal={setActiveModal}
-            toggleLightMode={toggleLightMode}
-          />
-          <HeroSection openAdminLogin={() => setShowAdminLogin(true)} />
-          <LiveStats />
-          <CampusNavigation
-            openModal={setActiveModal}
-            openAdminLogin={() => setShowAdminLogin(true)}
-            toggleLightMode={toggleLightMode}
-          />
-          <HowItWorks />
-        </>
-      )}
-
-      <AdminDashboard />
-      <LiveTicker />
-      <Modals
-        showAdminLogin={showAdminLogin}
-        closeAdminLogin={() => setShowAdminLogin(false)}
-        activeModal={activeModal}
-        closeModal={() => setActiveModal(null)}
-      />
-    </>
-  );
-}
 
 export default function Home({ initialView = 'landing' }) {
   useEngine();
@@ -117,27 +38,19 @@ export default function Home({ initialView = 'landing' }) {
       if (v === 'admin') {
         if (getAdminSession()) setView('admin');
         else setPinModalOpen(true);
-      } else if (v === 'resident' || v === 'landing' || v === 'classic') {
+      } else if (v === 'resident' || v === 'landing') {
         setView(v);
       }
     }, 0);
     return () => window.clearTimeout(timer);
   }, [initialView]);
 
-  if (view === 'classic') {
-    return (
-      <MotionConfig reducedMotion="user">
-        <ParkingProvider>
-          <ClassicLayout onBackToVelora={() => setView('landing')} />
-        </ParkingProvider>
-      </MotionConfig>
-    );
-  }
-
   if (!state) {
     return (
       <MotionConfig reducedMotion="user">
-        <Loading />
+        <div className="vp-root">
+          <Loading />
+        </div>
       </MotionConfig>
     );
   }
@@ -160,7 +73,6 @@ export default function Home({ initialView = 'landing' }) {
             state={state}
             now={now}
             onSwitchView={handleSwitchView}
-            onOpenClassic={() => setView('classic')}
           />
         )}
         {view === 'resident' && (

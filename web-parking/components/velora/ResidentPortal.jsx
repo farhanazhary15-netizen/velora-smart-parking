@@ -917,10 +917,10 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                       role="radio"
                       aria-checked={isPeriodActive}
                       onClick={() => setSelectedPeriod(periodKey)}
-                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
                         isPeriodActive
-                          ? 'border-[#E2BD45] bg-[#E2BD45] text-[#0F172A]'
-                          : 'border-[#2A3144] bg-[#151924] text-[#E2E8F0] hover:bg-[#1C2230]'
+                          ? '-translate-y-0.5 scale-[1.02] border-[#E2BD45] bg-[#E2BD45] text-[#0F172A] shadow-[0_3px_0_#9a7406,0_8px_16px_-4px_rgba(226,189,69,0.45)] active:translate-y-0.5 active:scale-[0.97] active:shadow-[0_1px_0_#9a7406]'
+                          : 'border-[#2A3144] bg-[#151924] text-[#E2E8F0] shadow-[0_2px_0_#090b10] hover:-translate-y-0.5 hover:bg-[#1C2230] active:translate-y-0.5 active:scale-[0.97]'
                       }`}
                     >
                       <span>{pMeta.label}</span>
@@ -1002,7 +1002,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
 
                       <button
                         type="button"
-                        className="mt-auto flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#E2BD45] px-3 py-2 text-xs font-bold text-[#0F172A] transition-colors hover:bg-[#edd172]"
+                        className="vp-pop-gold mt-auto flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#E2BD45] px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#edd172]"
                         onClick={() => {
                           setSubModalPlan(planKey);
                           setSubModalOpen(true);

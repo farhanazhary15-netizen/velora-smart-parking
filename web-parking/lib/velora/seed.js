@@ -193,7 +193,7 @@ export function createSeed(now = Date.now()) {
       hostId: 'R01',
       hostName: 'Nadia Putri (Tower A • Unit 1204)',
       guestName: 'Bpk. Dimas Pratama',
-      guestPhone: '6281234567890',
+      guestPhone: '',
       plate: 'B 9191 GST',
       slotId: 'B09',
       durationHours: 24,
