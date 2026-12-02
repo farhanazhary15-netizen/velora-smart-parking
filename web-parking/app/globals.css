@@ -13,12 +13,19 @@
 
 html {
   scroll-behavior: smooth;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   font-family: var(--font-geist-sans), 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: #f3f5f8;
   color: #0f172a;
+  width: 100%;
+  max-width: 100%;
   overflow-x: clip;
 }
 

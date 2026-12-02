@@ -212,14 +212,14 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
               "linear-gradient(180deg, rgba(11, 13, 18, 0.35) 0%, rgba(11, 13, 18, 0.94) 100%)",
           }}
         />
-        <div className="relative z-10 flex items-center justify-between gap-2 px-4 pt-3.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0D12]/90 px-2.5 py-1 text-[10.5px] font-semibold text-[#E2E8F0]">
-            <TierIcon className="h-3.5 w-3.5 text-[#E2BD45]" aria-hidden />
+        <div className="relative z-10 flex items-center justify-between gap-2 px-3 sm:px-4 pt-3.5">
+          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0D12]/90 px-2 py-0.5 text-[10px] sm:px-2.5 sm:py-1 sm:text-[10.5px] font-semibold text-[#E2E8F0]">
+            <TierIcon className="h-3.5 w-3.5 shrink-0 text-[#E2BD45]" aria-hidden />
             <span>{currentCardLabel ? `Kartu ${currentCardLabel}` : "Velora Access Pass"}</span>
           </span>
           <span
             className={cn(
-              "rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide",
+              "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] sm:px-2.5 sm:py-1 sm:text-[10.5px] font-bold uppercase tracking-wide",
               isHighlighted
                 ? "bg-[#E2BD45] text-[#0F172A]"
                 : "border border-[#2E3548] bg-[#13161F] text-[#E2E8F0]"

@@ -326,12 +326,12 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
   };
 
   const pillNavItems = [
-    { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-    { id: 'rules', label: 'Ketentuan & Gate', Icon: FileText },
-    { id: 'qrwa', label: 'QR Tamu WA', Icon: QrCode },
-    { id: 'receipts', label: 'E-Receipt', Icon: Receipt },
-    { id: 'reservation', label: 'Reservation', Icon: CalendarCheck },
-    { id: 'find', label: 'Find My Vehicle', Icon: Compass },
+    { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', Icon: LayoutDashboard },
+    { id: 'rules', label: 'Ketentuan & Gate', shortLabel: 'Ketentuan', Icon: FileText },
+    { id: 'qrwa', label: 'QR Tamu WA', shortLabel: 'QR Tamu', Icon: QrCode },
+    { id: 'receipts', label: 'E-Receipt', shortLabel: 'E-Receipt', Icon: Receipt },
+    { id: 'reservation', label: 'Reservation', shortLabel: 'Booking', Icon: CalendarCheck },
+    { id: 'find', label: 'Find My Vehicle', shortLabel: 'Cari Mobil', Icon: Compass },
   ];
 
   const handlePillKeyDown = (e, currentIdx) => {
@@ -354,7 +354,7 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
         <Brand sub="Velora Residence • Basement B1" />
 
         <nav className="vp-pillnav" role="tablist" aria-label="Menu Portal Penghuni">
-          {pillNavItems.map(({ id, label, Icon }, idx) => {
+          {pillNavItems.map(({ id, label, shortLabel, Icon }, idx) => {
             const isSelected = activeTab === id;
             return (
               <button
@@ -403,7 +403,8 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                   />
                 )}
                 <Icon className="h-3.5 w-3.5 shrink-0" style={{ position: 'relative', zIndex: 1 }} aria-hidden="true" />
-                <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+                <span className="truncate md:hidden" style={{ position: 'relative', zIndex: 1 }}>{shortLabel}</span>
+                <span className="hidden md:inline" style={{ position: 'relative', zIndex: 1 }}>{label}</span>
               </button>
             );
           })}
@@ -506,12 +507,12 @@ export default function ResidentPortal({ state, now, onSwitchView }) {
                 <span className="n vp-num">
                   {isDone ? <Check className="h-3 w-3" aria-hidden="true" /> : step.num}
                 </span>
-                <span className="vp-num">
+                <span className="vp-num truncate min-w-0">
                   Step {step.num}: {step.title}
                 </span>
               </button>
               {idx < flowSteps.length - 1 && (
-                <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                <ChevronRight className="vp-step-sep h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
               )}
             </React.Fragment>
           );

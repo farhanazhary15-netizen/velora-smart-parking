@@ -1398,20 +1398,22 @@ export function ParkingFinanceBento({
               return (
                 <li
                   key={row.id}
-                  className="flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-slate-50"
+                  className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2.5 sm:gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-slate-50"
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-amber-200 bg-amber-50 text-[#8A6D0B]">
-                    <RowIcon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-[#0F172A]">
-                      {row.title}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-600">
-                      {row.detail}
-                    </p>
+                  <div className="flex items-start sm:items-center gap-2.5 min-w-[165px] flex-1">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-amber-200 bg-amber-50 text-[#8A6D0B]">
+                      <RowIcon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-semibold leading-snug sm:truncate text-[#0F172A]">
+                        {row.title}
+                      </p>
+                      <p className="text-[11px] leading-snug sm:truncate text-slate-600">
+                        {row.detail}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 pl-11 sm:pl-0">
                     <p
                       className="font-mono text-[13px] font-bold tabular-nums"
                       style={{ color: row.amountColor }}

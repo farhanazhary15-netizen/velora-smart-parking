@@ -271,7 +271,7 @@ export default function LandingPage({ state, now, onSwitchView }) {
       <main id="main-content">
         {/* 1. HERO SECTION */}
         <section className="vp-hero" id="top">
-          <div>
+          <div className="min-w-0">
             <div className="vp-eyebrow">ENTERPRISE B2B APARTMENT SMART PARKING</div>
             <h1>
               Intelligent Ultrasonic Parking for Modern <em>Apartments</em>
@@ -295,7 +295,7 @@ export default function LandingPage({ state, now, onSwitchView }) {
               </span>
             </div>
 
-            <div className="vp-row wrap" style={{ gap: 12, marginTop: 24 }}>
+            <div className="vp-row wrap vp-hero-ctas" style={{ gap: 12, marginTop: 24 }}>
               <button
                 type="button"
                 className="vp-btn gold inline-flex items-center gap-2"
@@ -360,7 +360,7 @@ export default function LandingPage({ state, now, onSwitchView }) {
                   Simulasi Denah Basement B1 — Velora Residence
                 </h2>
               </div>
-              <div className="vp-row wrap" style={{ gap: 8 }}>
+              <div className="vp-row wrap w-full sm:w-auto justify-center sm:justify-end" style={{ gap: 8 }}>
                 <button
                   type="button"
                   className="vp-btn sm gold"
@@ -507,7 +507,7 @@ export default function LandingPage({ state, now, onSwitchView }) {
           <span>
             © {currentYear} <b>Velora Park Enterprise</b> — Interactive Smart Ultrasonic Parking Prototype (Fase 1).
           </span>
-          <div className="vp-row wrap" style={{ gap: 8 }}>
+          <div className="vp-row wrap w-full sm:w-auto justify-center sm:justify-end" style={{ gap: 8 }}>
             <a href="#pricing" className="vp-btn sm gold">
               Paket Langganan
             </a>

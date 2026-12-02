@@ -827,7 +827,8 @@ export default function BasementMap({
       )}
 
       <div className={`vp-map-wrap ${iso3d ? 'iso-3d' : ''}`}>
-        <svg className="vp-map" viewBox={viewBox} aria-label="Denah interaktif Basement B1 Velora Park">
+        <div className={`vp-map-scroll ${activeZone === 'all' ? 'is-all' : ''}`}>
+          <svg className="vp-map" viewBox={viewBox} aria-label="Denah interaktif Basement B1 Velora Park">
           <defs>
             <linearGradient id="slotSelectedGreen" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#059669" stopOpacity="0.22" />
@@ -1592,6 +1593,7 @@ export default function BasementMap({
             );
           })}
         </svg>
+        </div>
 
         {/* Tooltip detail saat kursor di atas slot */}
         {hoverSlot && !compact && (
@@ -1620,6 +1622,12 @@ export default function BasementMap({
           </div>
         )}
       </div>
+
+      {!compact && activeZone === 'all' && (
+        <div className="sm:hidden mt-2 text-[11px] text-slate-600 text-center">
+          Geser denah ke samping atau ketuk <b>Zone A / B / C</b> untuk memperbesar tampilan slot.
+        </div>
+      )}
 
       {/* Interactive "Klik Slot -> Aksi" Bar */}
       {!compact && onSelectSlot && selectedView && (
@@ -1876,11 +1884,11 @@ export default function BasementMap({
               }}
             />
             <div className="vp-gauge-labels" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              <span>00:00 (Malam Penuh)</span>
-              <span>06:00 (Berangkat)</span>
-              <span>12:00 (Siang Lengang)</span>
-              <span>18:00 (Pulang Kerja)</span>
-              <span>23:00 (Malam)</span>
+              <span>00:00<span className="hidden sm:inline"> (Malam Penuh)</span></span>
+              <span>06:00<span className="hidden sm:inline"> (Berangkat)</span></span>
+              <span>12:00<span className="hidden sm:inline"> (Siang Lengang)</span></span>
+              <span>18:00<span className="hidden sm:inline"> (Pulang Kerja)</span></span>
+              <span>23:00<span className="hidden sm:inline"> (Malam)</span></span>
             </div>
           </div>
 

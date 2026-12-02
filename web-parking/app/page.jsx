@@ -59,6 +59,7 @@ export default function Home({ initialView = 'landing' }) {
     <AnimatePresence mode="wait">
       <motion.div
         key={view}
+        className="w-full min-w-0 max-w-full"
         initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}

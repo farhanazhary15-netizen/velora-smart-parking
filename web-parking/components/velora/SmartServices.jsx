@@ -133,15 +133,15 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
 
   return (
     <Modal open={open} onClose={onCancel} width={440}>
-      <div style={{ textAlign: 'center', marginBottom: 14, color: '#0f172a' }}>
-        <div style={{ display: 'inline-grid', placeItems: 'center', marginBottom: 8 }}>
-          <VeloraMark size={44} />
+      <div style={{ textAlign: 'center', marginBottom: 10, color: '#0f172a' }}>
+        <div style={{ display: 'inline-grid', placeItems: 'center', marginBottom: 6 }}>
+          <VeloraMark size={38} />
         </div>
-        <h3 className="inline-flex items-center justify-center gap-2" style={{ fontSize: 19, fontWeight: 750, color: '#0f172a' }}>
+        <h3 className="inline-flex items-center justify-center gap-2" style={{ fontSize: 17.5, fontWeight: 750, color: '#0f172a' }}>
           <ShieldCheck className="h-5 w-5 text-amber-800 shrink-0" aria-hidden="true" />
           <span>Otorisasi Keamanan Admin Control</span>
         </h3>
-        <p style={{ fontSize: 12.5, color: '#475569', marginTop: 4 }}>
+        <p style={{ fontSize: 12, color: '#475569', marginTop: 3 }}>
           Ketik PIN 6 digit (<b>150406</b>) di keyboard atau gunakan tombol angka di bawah untuk membuka Admin Control Center.
         </p>
       </div>
@@ -268,18 +268,18 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
             background: '#f8fafc',
             border: '1px solid #cbd5e1',
             borderRadius: 12,
-            padding: '10px 12px',
-            fontSize: 11.5,
+            padding: '8px 10px',
+            fontSize: 11,
             color: '#334155',
-            marginBottom: 14,
+            marginBottom: 10,
           }}
         >
-          <div className="vp-between" style={{ marginBottom: 4 }}>
+          <div className="flex flex-wrap items-center justify-between gap-1.5" style={{ marginBottom: 4 }}>
             <b style={{ color: '#0f172a' }}>Proteksi Cyber Security Aktif:</b>
             <button
               type="button"
-              className="vp-btn sm gold inline-flex items-center gap-1"
-              style={{ padding: '4px 10px', fontSize: 11 }}
+              className="vp-btn sm gold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+              style={{ padding: '4px 10px', fontSize: 11, minHeight: 36 }}
               onClick={() => tryVerify('150406')}
             >
               <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -287,7 +287,7 @@ export function AdminPinGateModal({ open, onSuccess, onCancel }) {
             </button>
           </div>
           <div>
-            • Salted Hash Verification (FNV-1a) • Token Sesi Bertanda Tangan (TTL 15 Menit) • Brute-Force Lockout (5x Percobaan)
+            • Salted Hash (FNV-1a) • Token Sesi TTL 15 Menit • Lockout 5x Salah
           </div>
         </div>
 

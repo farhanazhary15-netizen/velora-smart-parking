@@ -21,6 +21,7 @@ import {
   Info,
   Lock,
   LogOut,
+  Menu,
   QrCode,
   Radar,
   Receipt,
@@ -37,6 +38,7 @@ import {
   Video,
   Wind,
   Wrench,
+  X,
   XCircle,
 } from 'lucide-react';
 import { Brand, Plate, notify, toast } from './ui';
@@ -192,6 +194,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
   const shouldReduceMotion = useReducedMotion();
 
   const [section, setSection] = useState('ultrasonic');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [matrixFilter, setMatrixFilter] = useState('featured');
   const [selectedSlotId, setSelectedSlotId] = useState('A01');
   const [gateInput, setGateInput] = useState('VP-01A');
@@ -384,12 +387,12 @@ export default function AdminPortal({ state, now, onSwitchView }) {
   };
 
   const navItems = [
-    { id: 'ultrasonic', label: 'Ultrasonic Radar Monitor', Icon: Radar, badge: alertList.length || null },
-    { id: 'gate', label: 'Gate Barrier Control', Icon: DoorOpen, badge: null },
-    { id: 'vehicles', label: 'Vehicles & Residents', Icon: Car, badge: state.sessions.length },
-    { id: 'revenue', label: 'Revenue & ROI B2B', Icon: TrendingUp, badge: null },
-    { id: 'cctv', label: 'CCTV Matrix (4 Cam)', Icon: Video, badge: null },
-    { id: 'guide', label: 'Admin Demo Guide', Icon: BookOpen, badge: null },
+    { id: 'ultrasonic', label: 'Ultrasonic Radar Monitor', shortLabel: 'Radar Sensor', Icon: Radar, badge: alertList.length || null },
+    { id: 'gate', label: 'Gate Barrier Control', shortLabel: 'Gate & POS', Icon: DoorOpen, badge: null },
+    { id: 'vehicles', label: 'Vehicles & Residents', shortLabel: 'Kendaraan', Icon: Car, badge: state.sessions.length },
+    { id: 'revenue', label: 'Revenue & ROI B2B', shortLabel: 'ROI & P&L', Icon: TrendingUp, badge: null },
+    { id: 'cctv', label: 'CCTV Matrix (4 Cam)', shortLabel: 'CCTV (4)', Icon: Video, badge: null },
+    { id: 'guide', label: 'Admin Demo Guide', shortLabel: 'Panduan', Icon: BookOpen, badge: null },
   ];
 
   const activeTabMeta = navItems.find((item) => item.id === section) || navItems[0];
@@ -417,12 +420,41 @@ export default function AdminPortal({ state, now, onSwitchView }) {
   return (
     <div className="vp-root">
       <div className="vp-admin">
-        {/* ==================== SIDEBAR KIRI ==================== */}
+        {/* ==================== SIDEBAR KIRI (DESKTOP) / COMPACT STICKY SHELL (MOBILE & TABLET) ==================== */}
         <aside className="vp-side">
-          <Brand sub="Enterprise Admin Control" />
+          <div className="vp-side-top">
+            <Brand sub="Enterprise Admin Control" />
 
-          <div role="tablist" aria-label="Navigasi Modul Admin" style={{ display: 'contents' }}>
-            {navItems.map(({ id, label, Icon, badge }, idx) => {
+            <div className="vp-side-mobile-actions">
+              <button
+                type="button"
+                className="vp-btn sm min-h-[44px]"
+                aria-expanded={mobileDrawerOpen}
+                aria-controls="admin-mobile-side-drawer"
+                onClick={() => setMobileDrawerOpen((v) => !v)}
+              >
+                {mobileDrawerOpen ? (
+                  <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Menu className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>Simulasi &amp; Menu</span>
+              </button>
+              <button
+                type="button"
+                className="vp-btn sm gold min-h-[44px]"
+                onClick={() => onSwitchView?.('resident')}
+                aria-label="Buka Customer Portal"
+                title="Buka Customer Portal"
+              >
+                <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Portal</span>
+              </button>
+            </div>
+          </div>
+
+          <div role="tablist" aria-label="Navigasi Modul Admin" className="vp-side-tabs">
+            {navItems.map(({ id, label, shortLabel, Icon, badge }, idx) => {
               const isSelected = section === id;
               return (
                 <button
@@ -436,7 +468,10 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   className={`vp-side-link ${isSelected ? 'active' : ''}`}
                   style={isSelected ? { background: 'transparent' } : undefined}
-                  onClick={() => setSection(id)}
+                  onClick={() => {
+                    setSection(id);
+                    setMobileDrawerOpen(false);
+                  }}
                 >
                   {isSelected && (
                     <motion.span
@@ -458,9 +493,10 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                     />
                   )}
                   <Icon className="h-4 w-4 shrink-0" style={{ position: 'relative', zIndex: 1 }} aria-hidden="true" />
-                  <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+                  <span className="truncate sm:hidden" style={{ position: 'relative', zIndex: 1 }}>{shortLabel}</span>
+                  <span className="hidden sm:inline" style={{ position: 'relative', zIndex: 1 }}>{label}</span>
                   {badge ? (
-                    <span className="badge vp-num" style={{ position: 'relative', zIndex: 1 }}>
+                    <span className="badge vp-num shrink-0" style={{ position: 'relative', zIndex: 1 }}>
                       {badge}
                     </span>
                   ) : null}
@@ -469,86 +505,91 @@ export default function AdminPortal({ state, now, onSwitchView }) {
             })}
           </div>
 
-          <div className="vp-side-sep" />
+          <div
+            id="admin-mobile-side-drawer"
+            className={`vp-side-drawer ${mobileDrawerOpen ? 'is-open' : ''}`}
+          >
+            <div className="vp-side-sep" />
 
-          <div style={{ padding: '6px 10px', flexShrink: 0 }}>
-            <div className="vp-tiny vp-bold vp-muted" style={{ marginBottom: 8 }}>
-              SIMULASI LALU LINTAS OTOMATIS
+            <div style={{ padding: '6px 10px', flexShrink: 0 }}>
+              <div className="vp-tiny vp-bold vp-muted" style={{ marginBottom: 8 }}>
+                SIMULASI LALU LINTAS OTOMATIS
+              </div>
+              <button
+                type="button"
+                className={`vp-btn sm block ${state.sim.autoTraffic ? 'green' : ''}`}
+                onClick={() =>
+                  run(patchState, (s) => {
+                    s.sim.autoTraffic = !s.sim.autoTraffic;
+                  })
+                }
+              >
+                {state.sim.autoTraffic ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{state.sim.autoTraffic ? 'Auto-Traffic: ON' : 'Auto-Traffic: OFF'}</span>
+              </button>
+              <div className="vp-row" style={{ gap: 6, marginTop: 8 }}>
+                {[1, 2, 4].map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    className={`vp-btn sm vp-num ${state.sim.speed === spd ? 'gold' : ''}`}
+                    style={{ flex: 1, padding: '4px 0' }}
+                    onClick={() =>
+                      run(patchState, (s) => {
+                        s.sim.speed = spd;
+                      })
+                    }
+                  >
+                    {spd}x
+                  </button>
+                ))}
+              </div>
             </div>
-            <button
-              type="button"
-              className={`vp-btn sm block ${state.sim.autoTraffic ? 'green' : ''}`}
-              onClick={() =>
-                run(patchState, (s) => {
-                  s.sim.autoTraffic = !s.sim.autoTraffic;
-                })
-              }
-            >
-              {state.sim.autoTraffic ? (
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              ) : (
-                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{state.sim.autoTraffic ? 'Auto-Traffic: ON' : 'Auto-Traffic: OFF'}</span>
-            </button>
-            <div className="vp-row" style={{ gap: 6, marginTop: 8 }}>
-              {[1, 2, 4].map((spd) => (
-                <button
-                  key={spd}
-                  type="button"
-                  className={`vp-btn sm vp-num ${state.sim.speed === spd ? 'gold' : ''}`}
-                  style={{ flex: 1, padding: '4px 0' }}
-                  onClick={() =>
-                    run(patchState, (s) => {
-                      s.sim.speed = spd;
-                    })
-                  }
-                >
-                  {spd}x
-                </button>
-              ))}
+
+            <div className="vp-spacer hidden lg:block" />
+
+            <div className="vp-stack" style={{ gap: 8, padding: '0 6px' }}>
+              <button
+                type="button"
+                className="vp-btn sm block"
+                onClick={() => setReceiptModalOpen(true)}
+              >
+                <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="vp-num">E-Receipt ({state.transactions?.length || 0})</span>
+              </button>
+              <button
+                type="button"
+                className="vp-btn gold block"
+                onClick={() => onSwitchView?.('resident')}
+              >
+                <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Buka Customer Portal</span>
+              </button>
+              <button
+                type="button"
+                className="vp-btn sm block"
+                onClick={() => setDangerModal('reset')}
+              >
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Reset Data Simulasi</span>
+              </button>
+              <button
+                type="button"
+                className="vp-btn sm dark block"
+                onClick={() => {
+                  logoutAdminSession();
+                  toast('Sesi Admin telah dikunci (Logout).', 'info');
+                  onSwitchView?.('landing');
+                }}
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Kunci Sesi Admin (Logout)</span>
+              </button>
             </div>
-          </div>
-
-          <div className="vp-spacer hidden lg:block" />
-
-          <div className="vp-stack" style={{ gap: 8, padding: '0 6px' }}>
-            <button
-              type="button"
-              className="vp-btn sm block"
-              onClick={() => setReceiptModalOpen(true)}
-            >
-              <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="vp-num">E-Receipt ({state.transactions?.length || 0})</span>
-            </button>
-            <button
-              type="button"
-              className="vp-btn gold block"
-              onClick={() => onSwitchView?.('resident')}
-            >
-              <User className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Buka Customer Portal</span>
-            </button>
-            <button
-              type="button"
-              className="vp-btn sm block"
-              onClick={() => setDangerModal('reset')}
-            >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Reset Data Simulasi</span>
-            </button>
-            <button
-              type="button"
-              className="vp-btn sm dark block"
-              onClick={() => {
-                logoutAdminSession();
-                toast('Sesi Admin telah dikunci (Logout).', 'info');
-                onSwitchView?.('landing');
-              }}
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Kunci Sesi Admin (Logout)</span>
-            </button>
           </div>
         </aside>
 
@@ -556,21 +597,21 @@ export default function AdminPortal({ state, now, onSwitchView }) {
         <main className="vp-main">
           {/* Operational Header Toolbar (1 Baris Bersih) + Accessible 3-Report CSV Export Menu */}
           <div className="vp-guide flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="flex w-full items-center gap-2.5 min-w-0 flex-1">
               <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
                 <ActiveTabIcon className="h-4 w-4" aria-hidden="true" />
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h1 className="text-[15px] font-bold text-slate-900 leading-tight truncate">
                   {activeTabMeta.label}
                 </h1>
-                <p className="text-xs text-slate-600 vp-num truncate">
+                <p className="text-xs text-slate-600 vp-num whitespace-normal sm:truncate leading-snug">
                   {occ.car.used + occ.moto.used}/{occ.car.total + occ.moto.total} slot terisi • {state.sessions.length} sesi aktif • {alertList.length} peringatan • Gate A {gateAMeta.status} / B {gateBMeta.status}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 type="button"
                 className="vp-btn sm danger min-h-[44px] md:min-h-[38px] whitespace-nowrap"
@@ -1119,10 +1160,10 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                       onChange={(e) => setGateInput(e.target.value)}
                       placeholder="Access Card (VP-01A) atau Plat Nomor (D 1234 ABC)"
                     />
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
                       <button
                         type="button"
-                        className="vp-btn gold min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
+                        className="vp-btn gold min-h-[44px] sm:whitespace-nowrap"
                         onClick={() => notify(run(tapIn, gateInput, currentNow))}
                       >
                         <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1130,7 +1171,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                       </button>
                       <button
                         type="button"
-                        className="vp-btn dark min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
+                        className="vp-btn dark min-h-[44px] sm:whitespace-nowrap"
                         onClick={() => notify(run(tapIn, gateInput, currentNow, { vehicleType: 'moto' }))}
                       >
                         <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1150,7 +1191,7 @@ export default function AdminPortal({ state, now, onSwitchView }) {
                       <button
                         key={code}
                         type="button"
-                        className="vp-btn sm min-h-[44px]"
+                        className="vp-btn sm min-h-[44px] text-left leading-snug"
                         onClick={() => {
                           setGateInput(code);
                           notify(run(tapIn, code, currentNow));

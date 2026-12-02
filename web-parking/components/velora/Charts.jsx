@@ -772,18 +772,18 @@ const SAMPLE_HOURS = [6, 8, 10, 12, 14, 16, 18, 20, 22];
 export function PeakOccupancyChart({ profile }) {
   return (
     <div>
-      <svg className="vp-chart" viewBox="0 0 300 130" aria-label="Grafik okupansi parkir per jam">
+      <svg className="vp-chart" viewBox="0 0 324 132" aria-label="Grafik okupansi parkir per jam">
         {[25, 55, 85].map((y) => (
-          <line key={y} x1="28" y1={y} x2="292" y2={y} stroke="#eef1f5" strokeWidth="1" />
+          <line key={y} x1="26" y1={y} x2="316" y2={y} stroke="#eef1f5" strokeWidth="1" />
         ))}
-        <text x="4" y="28" fontSize="9" fill="#475569">100%</text>
-        <text x="8" y="58" fontSize="9" fill="#475569">50%</text>
-        <text x="14" y="88" fontSize="9" fill="#475569">0%</text>
+        <text x="2" y="28" fontSize="8.5" fill="#475569">100%</text>
+        <text x="6" y="58" fontSize="8.5" fill="#475569">50%</text>
+        <text x="12" y="88" fontSize="8.5" fill="#475569">0%</text>
 
         {SAMPLE_HOURS.map((h, i) => {
           const pct = profile.car[h] || 40;
           const barH = Math.max(8, (pct / 100) * 68);
-          const x = 36 + i * 28;
+          const x = 34 + i * 31;
           const y = 90 - barH;
           const isPeak = pct >= 80;
           const isCurrent = Math.abs(profile.hour - h) <= 1;
@@ -801,10 +801,10 @@ export function PeakOccupancyChart({ profile }) {
                 stroke={isCurrent ? '#0f172a' : 'none'}
                 strokeWidth="1.5"
               />
-              <text x={x + 8} y="106" textAnchor="middle" fontSize="9" fill="#334155" fontWeight={isCurrent ? '700' : '500'}>
+              <text x={x + 8} y="106" textAnchor="middle" fontSize="7.5" fill="#334155" fontWeight={isCurrent ? '700' : '500'}>
                 {String(h).padStart(2, '0')}:00
               </text>
-              <text x={x + 8} y={y - 4} textAnchor="middle" fontSize="8.5" fill="#475569">
+              <text x={x + 8} y={y - 4} textAnchor="middle" fontSize="8" fill="#475569">
                 {pct}%
               </text>
             </g>
